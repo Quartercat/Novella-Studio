@@ -1,0 +1,3322 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Novella Studio — Visual Novel Creator &amp; Player</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & Playfair Display Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+          },
+          colors: {
+            studio: {
+              bg: '#090b10',
+              panel: '#111520',
+              surface: '#181e2d',
+              hover: '#21293d',
+              border: 'rgba(255, 255, 255, 0.08)',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      background-color: #090b10;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.45); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.6); }
+
+    /* Visual Novel Scene Transitions */
+    @keyframes vnFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes vnSlideIn {
+      from { opacity: 0; transform: translateX(36px) scale(1.02); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes vnKenBurns {
+      0% { transform: scale(1) translate(0, 0); }
+      100% { transform: scale(1.09) translate(-1.5%, -1%); }
+    }
+    @keyframes spriteRise {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .anim-fade { animation: vnFadeIn 0.65s ease-out forwards; }
+    .anim-slide { animation: vnSlideIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-kenburns { animation: vnFadeIn 0.6s ease-out, vnKenBurns 14s ease-in-out alternate infinite; }
+    .anim-sprite { animation: spriteRise 0.4s ease-out forwards; }
+
+    .drag-over {
+      border-color: #22d3ee !important;
+      background-color: rgba(34, 211, 238, 0.1) !important;
+    }
+
+    .glass-box {
+      background: linear-gradient(180deg, rgba(14, 18, 30, 0.84) 0%, rgba(9, 11, 18, 0.95) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-studio-bg text-slate-200 selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header id="studio-header" class="sticky top-0 z-40 border-b border-white/10 bg-studio-panel/95 backdrop-blur-md">
+    <div class="max-w-[1920px] mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+      <!-- Brand & Editable Project Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-widest text-cyan-400">Novella Studio</span>
+          </div>
+          <input
+            id="project-title-input"
+            type="text"
+            value="Station Nine"
+            aria-label="Project Title"
+            class="bg-transparent text-sm sm:text-base font-semibold text-white focus:outline-none focus:bg-white/5 rounded px-1 -ml-1 w-32 sm:w-48 md:w-56 truncate transition"
+          />
+        </div>
+      </div>
+
+      <!-- Primary Studio Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+        <button onclick="openImportModal('storyarc')" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg>
+          <span>Quick Import</span>
+        </button>
+
+        <button onclick="openCodexModal()" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-studio-surface hover:bg-studio-hover border border-white/10 text-slate-200 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
+          <span class="hidden sm:inline">Codex</span>
+          <span id="codex-count-pill" class="hidden px-1.5 py-0.2 rounded-full bg-indigo-500/25 text-indigo-300 text-[10px] font-bold">0</span>
+        </button>
+
+        <button onclick="enterPlayMode(0)" class="px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/25 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+          <span>Play</span>
+        </button>
+
+        <div class="h-5 w-px bg-white/10 hidden md:block"></div>
+
+        <button onclick="openNewProjectModal()" title="New or Reset Project" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-studio-surface hover:bg-studio-hover border border-white/10 text-slate-300 transition hidden lg:inline-flex">
+          New
+        </button>
+
+        <label title="Load Novella or StoryArc JSON" class="cursor-pointer px-2.5 py-1.5 rounded-xl text-xs font-medium bg-studio-surface hover:bg-studio-hover border border-white/10 text-slate-300 transition hidden md:inline-flex items-center gap-1">
+          <span>Load JSON</span>
+          <input type="file" id="load-json-input" accept=".json" class="hidden" onchange="handleSmartLoadJSON(event)" />
+        </label>
+
+        <button onclick="exportProjectJSON()" title="Save Project JSON" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-studio-surface hover:bg-studio-hover border border-white/10 text-slate-300 transition hidden md:inline-flex">
+          Save JSON
+        </button>
+
+        <button onclick="exportPlayableHTML()" title="Export Standalone Playable HTML" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-md shadow-indigo-600/25 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+          <span class="hidden sm:inline">Export HTML</span>
+          <span class="sm:hidden">Export</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN THREE-PANE STORYBOARD EDITOR ==================== -->
+  <main id="view-editor" class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- Mobile Editor Sub-Tabs -->
+    <div class="lg:hidden flex border-b border-white/10 bg-studio-panel px-2 py-1.5 gap-1">
+      <button onclick="setMobileEditorTab('scenes')" id="mob-tab-scenes" class="flex-1 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Scenes &amp; Assets</button>
+      <button onclick="setMobileEditorTab('stage')" id="mob-tab-stage" class="flex-1 py-1.5 rounded-lg text-xs font-medium text-slate-400">Preview</button>
+      <button onclick="setMobileEditorTab('inspector')" id="mob-tab-inspector" class="flex-1 py-1.5 rounded-lg text-xs font-medium text-slate-400">Inspector</button>
+    </div>
+
+    <!-- LEFT SIDEBAR: Scene List & Asset Library -->
+    <aside id="editor-left" class="w-full lg:w-72 xl:w-80 border-r border-white/10 bg-studio-panel flex flex-col min-h-0 shrink-0">
+      <!-- Sidebar Tabs -->
+      <div class="p-2.5 border-b border-white/10 flex gap-1.5">
+        <button id="left-tab-scenes" onclick="switchLeftTab('scenes')" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 transition">
+          Scenes (<span id="scene-count-badge">0</span>)
+        </button>
+        <button id="left-tab-assets" onclick="switchLeftTab('assets')" class="flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition">
+          Assets (<span id="asset-count-badge">0</span>)
+        </button>
+      </div>
+
+      <!-- Scenes Pane -->
+      <div id="left-pane-scenes" class="flex-1 flex flex-col min-h-0">
+        <div class="p-2.5 border-b border-white/5 flex items-center gap-2">
+          <button onclick="addNewScene()" class="w-full py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center justify-center gap-1.5 shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            Add Scene
+          </button>
+        </div>
+        <div id="scene-list-container" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+          <!-- Dynamically populated scene cards (drag-to-reorder enabled) -->
+        </div>
+      </div>
+
+      <!-- Asset Library Pane -->
+      <div id="left-pane-assets" class="hidden flex-1 flex flex-col min-h-0">
+        <div class="p-2.5 border-b border-white/5">
+          <label class="w-full py-2 rounded-xl text-xs font-semibold bg-studio-surface hover:bg-studio-hover border border-white/10 text-slate-200 transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
+            Upload Images
+            <input type="file" accept="image/*" multiple class="hidden" onchange="uploadToAssetLibrary(event.target.files)" />
+          </label>
+        </div>
+        <div id="asset-library-grid" class="flex-1 overflow-y-auto p-2.5 grid grid-cols-2 gap-2 content-start">
+          <!-- Dynamically populated assets -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER STAGE: 16:9 Live Visual Novel Preview -->
+    <div id="editor-center" class="hidden lg:flex flex-1 flex-col items-center justify-center p-4 sm:p-6 bg-studio-bg overflow-y-auto min-w-0">
+      <div class="w-full max-w-4xl space-y-4">
+        <!-- Stage Top Info Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 font-semibold shrink-0" id="stage-scene-label">Scene 1</span>
+            <span id="stage-scene-title" class="text-slate-200 font-medium truncate"></span>
+            <span id="stage-transition-badge" class="px-2 py-0.5 rounded-md bg-white/5 text-slate-400 shrink-0">Fade</span>
+          </div>
+          <button onclick="enterPlayMode(selectedSceneIndex)" class="px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-medium transition flex items-center gap-1.5 shrink-0">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+            Play from here
+          </button>
+        </div>
+
+        <!-- 16:9 Live Preview Canvas -->
+        <div id="stage-preview" class="relative w-full aspect-video rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl shadow-black/75 select-none">
+          <!-- Background Image -->
+          <img id="stage-bg-img" src="" alt="Scene Background" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-500" />
+          <!-- Subtle Vignette -->
+          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/25 pointer-events-none"></div>
+
+          <!-- Optional Act / Location Header Badge -->
+          <div id="stage-act-badge" class="hidden absolute top-3.5 left-4 z-20 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] font-semibold tracking-wide text-cyan-200 shadow-lg"></div>
+
+          <!-- Dual Character Sprite Layers (Sprite 1 & Sprite 2) -->
+          <div id="stage-sprite1-wrap" class="absolute inset-x-0 bottom-0 h-[84%] flex items-end pointer-events-none px-6">
+            <img id="stage-sprite1-img" src="" alt="" class="hidden max-h-full max-w-[42%] object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.85)]" />
+          </div>
+          <div id="stage-sprite2-wrap" class="absolute inset-x-0 bottom-0 h-[84%] flex items-end pointer-events-none px-6">
+            <img id="stage-sprite2-img" src="" alt="" class="hidden max-h-full max-w-[42%] object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.85)]" />
+          </div>
+
+          <!-- Choices Preview Overlay -->
+          <div id="stage-choices-preview" class="absolute inset-x-6 bottom-[34%] flex flex-col items-center gap-1.5 z-20 pointer-events-none">
+            <!-- Populated when scene has choices -->
+          </div>
+
+          <!-- Dialogue Box Preview -->
+          <div class="absolute inset-x-3 sm:inset-x-6 bottom-3 sm:bottom-5 z-20">
+            <div id="stage-nameplate" class="hidden inline-block px-3.5 py-1 rounded-t-xl text-xs sm:text-sm font-bold tracking-wide text-white shadow-md ml-3 -mb-px relative z-10">
+              Speaker
+            </div>
+            <div class="glass-box rounded-2xl px-4 sm:px-6 py-3.5 sm:py-4 min-h-[76px] sm:min-h-[96px]">
+              <p id="stage-dialogue-text" class="text-xs sm:text-sm md:text-base text-slate-100 leading-relaxed whitespace-pre-wrap"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage Navigation Footer -->
+        <div class="flex items-center justify-between gap-3">
+          <button onclick="selectPrevScene()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-studio-panel hover:bg-studio-surface border border-white/10 text-slate-300 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+            Previous
+          </button>
+          <span id="stage-counter" class="text-xs text-slate-400 font-medium">Scene 1 of 5</span>
+          <button onclick="selectNextScene()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-studio-panel hover:bg-studio-surface border border-white/10 text-slate-300 transition flex items-center gap-1.5">
+            Next
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT INSPECTOR PANEL -->
+    <aside id="editor-right" class="hidden lg:flex w-full lg:w-80 xl:w-96 border-l border-white/10 bg-studio-panel flex-col min-h-0 shrink-0">
+      <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Scene Inspector</h2>
+        <span id="inspector-scene-id" class="text-[11px] font-mono text-cyan-400">Scene #1</span>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+        <!-- COLLAPSIBLE STORYARC OUTLINE NOTES CARD (Shown when scene has StoryArc metadata) -->
+        <div id="storyarc-notes-card" class="hidden rounded-2xl border border-cyan-500/30 bg-cyan-950/20 overflow-hidden">
+          <button onclick="toggleStoryArcNotes()" class="w-full px-3.5 py-2.5 flex items-center justify-between text-left bg-cyan-500/10 hover:bg-cyan-500/15 transition">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+              <span class="text-xs font-bold text-cyan-200 tracking-wide">StoryArc Outline Notes</span>
+            </div>
+            <svg id="storyarc-notes-chevron" class="w-4 h-4 text-cyan-300 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
+          </button>
+          <div id="storyarc-notes-body" class="p-3.5 space-y-3 text-xs border-t border-cyan-500/20">
+            <!-- Dynamically populated with Act, Panel Summary, Locations, Objects, and Character Beats -->
+          </div>
+        </div>
+
+        <!-- Scene Title & Act/Location Badge -->
+        <div class="grid grid-cols-1 gap-2.5">
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300">Scene Title</label>
+            <input
+              id="insp-title"
+              type="text"
+              placeholder="e.g. Harmonic at Echo-7"
+              oninput="updateSceneField('title', this.value)"
+              class="w-full bg-studio-bg border border-white/10 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+            />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300">Act / Location Badge (Optional)</label>
+            <input
+              id="insp-act-badge"
+              type="text"
+              placeholder="e.g. Act I • Relay Station Echo-7"
+              oninput="updateSceneField('actBadge', this.value)"
+              class="w-full bg-studio-bg border border-white/10 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-cyan-200 placeholder-slate-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Speaker & Nameplate Color -->
+        <div class="space-y-2 pt-3 border-t border-white/10">
+          <label class="text-xs font-semibold text-slate-300">Speaker Name</label>
+          <div class="flex items-center gap-2">
+            <input
+              id="insp-speaker"
+              type="text"
+              placeholder="Leave blank for narration"
+              oninput="updateSceneField('speaker', this.value)"
+              class="flex-1 bg-studio-bg border border-white/10 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+            />
+            <input
+              id="insp-speaker-color"
+              type="color"
+              title="Nameplate Color"
+              oninput="updateSceneField('speakerColor', this.value)"
+              class="w-9 h-9 rounded-xl bg-transparent border border-white/15 cursor-pointer p-0.5"
+            />
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="setSpeakerColor('#06b6d4')" class="w-5 h-5 rounded-full bg-cyan-500 ring-1 ring-white/20 hover:scale-110 transition"></button>
+            <button onclick="setSpeakerColor('#6366f1')" class="w-5 h-5 rounded-full bg-indigo-500 ring-1 ring-white/20 hover:scale-110 transition"></button>
+            <button onclick="setSpeakerColor('#f59e0b')" class="w-5 h-5 rounded-full bg-amber-500 ring-1 ring-white/20 hover:scale-110 transition"></button>
+            <button onclick="setSpeakerColor('#f43f5e')" class="w-5 h-5 rounded-full bg-rose-500 ring-1 ring-white/20 hover:scale-110 transition"></button>
+            <button onclick="setSpeakerColor('#10b981')" class="w-5 h-5 rounded-full bg-emerald-500 ring-1 ring-white/20 hover:scale-110 transition"></button>
+            <button onclick="setSpeakerColor('#8b5cf6')" class="w-5 h-5 rounded-full bg-violet-500 ring-1 ring-white/20 hover:scale-110 transition"></button>
+          </div>
+        </div>
+
+        <!-- Dialogue / Narration Text -->
+        <div class="space-y-1.5 pt-3 border-t border-white/10">
+          <label class="text-xs font-semibold text-slate-300">Dialogue / Narration</label>
+          <textarea
+            id="insp-text"
+            rows="4"
+            oninput="updateSceneField('text', this.value)"
+            placeholder="Write the dialogue or narration for this scene..."
+            class="w-full bg-studio-bg border border-white/10 focus:border-indigo-500 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none leading-relaxed resize-y"
+          ></textarea>
+        </div>
+
+        <!-- Background Image -->
+        <div class="space-y-2 pt-3 border-t border-white/10">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-300">Background Image</label>
+            <label class="text-[11px] text-cyan-400 hover:text-cyan-300 cursor-pointer font-medium">
+              + Upload
+              <input type="file" accept="image/*" class="hidden" onchange="uploadInspectorImage(event, 'background')" />
+            </label>
+          </div>
+          <div class="flex gap-2">
+            <select id="insp-bg-select" onchange="updateSceneField('background', this.value)" class="flex-1 bg-studio-bg border border-white/10 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"></select>
+            <button onclick="toggleUrlInput('bg')" class="px-2.5 py-2 rounded-xl bg-studio-surface hover:bg-studio-hover border border-white/10 text-xs text-slate-300">URL</button>
+          </div>
+          <div id="insp-bg-url-row" class="hidden flex gap-1.5">
+            <input id="insp-bg-url" type="url" placeholder="https://example.com/bg.jpg" class="flex-1 bg-studio-bg border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500" />
+            <button onclick="applyImageUrl('bg')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-xs font-medium text-white">Apply</button>
+          </div>
+        </div>
+
+        <!-- Character Sprite 1 -->
+        <div class="space-y-2 pt-3 border-t border-white/10">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-300">Character Sprite 1</label>
+            <label class="text-[11px] text-cyan-400 hover:text-cyan-300 cursor-pointer font-medium">
+              + Upload
+              <input type="file" accept="image/*" class="hidden" onchange="uploadInspectorImage(event, 'sprite')" />
+            </label>
+          </div>
+          <select id="insp-sprite1-select" onchange="updateSceneField('sprite', this.value)" class="w-full bg-studio-bg border border-white/10 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"></select>
+          <div class="grid grid-cols-4 gap-1">
+            <button onclick="updateSceneField('spritePosition', 'left')" id="pos1-btn-left" class="py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 transition">Left</button>
+            <button onclick="updateSceneField('spritePosition', 'center')" id="pos1-btn-center" class="py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 transition">Center</button>
+            <button onclick="updateSceneField('spritePosition', 'right')" id="pos1-btn-right" class="py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 transition">Right</button>
+            <button onclick="updateSceneField('sprite', '')" id="pos1-btn-none" class="py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 hover:text-rose-300 transition">None</button>
+          </div>
+        </div>
+
+        <!-- Character Sprite 2 -->
+        <div class="space-y-2 pt-3 border-t border-white/10">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-300">Character Sprite 2 (Optional)</label>
+            <label class="text-[11px] text-cyan-400 hover:text-cyan-300 cursor-pointer font-medium">
+              + Upload
+              <input type="file" accept="image/*" class="hidden" onchange="uploadInspectorImage(event, 'sprite2')" />
+            </label>
+          </div>
+          <select id="insp-sprite2-select" onchange="updateSceneField('sprite2', this.value)" class="w-full bg-studio-bg border border-white/10 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"></select>
+          <div class="grid grid-cols-4 gap-1">
+            <button onclick="updateSceneField('sprite2Position', 'left')" id="pos2-btn-left" class="py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 transition">Left</button>
+            <button onclick="updateSceneField('sprite2Position', 'center')" id="pos2-btn-center" class="py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 transition">Center</button>
+            <button onclick="updateSceneField('sprite2Position', 'right')" id="pos2-btn-right" class="py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 transition">Right</button>
+            <button onclick="updateSceneField('sprite2', '')" id="pos2-btn-none" class="py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 hover:text-rose-300 transition">None</button>
+          </div>
+        </div>
+
+        <!-- Transition Effect -->
+        <div class="space-y-1.5 pt-3 border-t border-white/10">
+          <label class="text-xs font-semibold text-slate-300">Scene Transition</label>
+          <select id="insp-transition" onchange="updateSceneField('transition', this.value)" class="w-full bg-studio-bg border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="fade">Fade</option>
+            <option value="slide">Slide</option>
+            <option value="kenburns">Zoom / Ken Burns</option>
+            <option value="none">None (Instant)</option>
+          </select>
+        </div>
+
+        <!-- Branching Choices -->
+        <div class="space-y-2.5 pt-3 border-t border-white/10 pb-4">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-300">Branching Choices</label>
+            <button onclick="addChoiceToScene()" class="text-[11px] font-semibold text-amber-400 hover:text-amber-300 transition">+ Add Choice</button>
+          </div>
+          <div id="insp-choices-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== FULLSCREEN INTERACTIVE PLAY MODE ==================== -->
+  <section id="view-play" class="hidden fixed inset-0 z-50 bg-black flex flex-col select-none">
+    <div id="player-stage" onclick="handlePlayerStageClick(event)" class="relative flex-1 w-full h-full overflow-hidden cursor-pointer">
+      <!-- Background Image -->
+      <img id="player-bg" src="" alt="Visual Novel Scene" class="absolute inset-0 w-full h-full object-cover" />
+      <!-- Cinematic Vignette -->
+      <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30 pointer-events-none"></div>
+
+      <!-- Dual Character Sprite Layers -->
+      <div id="player-sprite1-wrap" class="absolute inset-x-0 bottom-0 h-[86%] flex items-end px-8 sm:px-16 pointer-events-none">
+        <img id="player-sprite1" src="" alt="" class="hidden max-h-full max-w-[50%] sm:max-w-[38%] object-contain drop-shadow-[0_18px_35px_rgba(0,0,0,0.9)]" />
+      </div>
+      <div id="player-sprite2-wrap" class="absolute inset-x-0 bottom-0 h-[86%] flex items-end px-8 sm:px-16 pointer-events-none">
+        <img id="player-sprite2" src="" alt="" class="hidden max-h-full max-w-[50%] sm:max-w-[38%] object-contain drop-shadow-[0_18px_35px_rgba(0,0,0,0.9)]" />
+      </div>
+
+      <!-- Floating Top Toolbar -->
+      <div id="player-toolbar" onclick="event.stopPropagation()" class="absolute top-4 inset-x-4 flex flex-wrap items-center justify-between gap-2 z-30 transition-opacity duration-300">
+        <!-- Title, Act Badge & Progress -->
+        <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10">
+          <span id="player-title-badge" class="text-xs font-semibold text-white">Station Nine</span>
+          <span id="player-act-pill" class="hidden px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 text-[11px] font-medium"></span>
+          <span class="text-white/25">|</span>
+          <span id="player-scene-progress" class="text-xs text-slate-300 font-mono">1 / 5</span>
+        </div>
+
+        <!-- Controls Pill -->
+        <div class="flex items-center gap-1 px-2 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/10">
+          <button onclick="playerBack()" title="Back" class="p-2 rounded-full hover:bg-white/10 text-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>
+          </button>
+          <button id="btn-autoplay" onclick="toggleAutoPlay()" title="Toggle Auto-Play" class="px-2.5 py-1 rounded-full hover:bg-white/10 text-xs font-medium text-slate-200 transition">Auto</button>
+          <select id="autoplay-speed" title="Auto-Play Speed" class="bg-transparent text-[11px] text-slate-300 focus:outline-none cursor-pointer pr-1 hidden sm:inline">
+            <option value="3200" class="bg-slate-900">Slow</option>
+            <option value="2000" selected class="bg-slate-900">Normal</option>
+            <option value="1100" class="bg-slate-900">Fast</option>
+          </select>
+          <button onclick="toggleHistoryLog()" title="Dialogue Log" class="p-2 rounded-full hover:bg-white/10 text-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          </button>
+          <button onclick="toggleHideUI()" title="Hide UI (H)" class="p-2 rounded-full hover:bg-white/10 text-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+          </button>
+          <button id="btn-mute" onclick="toggleMute()" title="Mute / Unmute SFX" class="p-2 rounded-full hover:bg-white/10 text-slate-200 transition">
+            <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" /></svg>
+            <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.531V19.94a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.506-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.395C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" /></svg>
+          </button>
+          <button onclick="restartPlayer()" title="Restart Story" class="p-2 rounded-full hover:bg-white/10 text-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+          </button>
+          <button onclick="toggleFullscreen()" title="Fullscreen" class="p-2 rounded-full hover:bg-white/10 text-slate-200 transition hidden sm:inline-flex">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" /></svg>
+          </button>
+          <button onclick="exitPlayMode()" class="ml-1 px-3 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition">Editor</button>
+        </div>
+      </div>
+
+      <!-- Branching Choices Overlay -->
+      <div id="player-choices" onclick="event.stopPropagation()" class="hidden absolute inset-x-4 sm:inset-x-0 bottom-[210px] sm:bottom-[230px] flex flex-col items-center gap-2.5 z-30 max-w-xl mx-auto"></div>
+
+      <!-- Dialogue Box Overlay -->
+      <div id="player-dialogue-wrap" class="absolute inset-x-3 sm:inset-x-8 md:inset-x-16 bottom-4 sm:bottom-7 z-20 max-w-5xl mx-auto transition-opacity duration-300">
+        <div id="player-nameplate" class="hidden inline-block px-5 py-1.5 rounded-t-2xl text-sm sm:text-base font-bold tracking-wide text-white shadow-lg ml-5 -mb-px relative z-10">
+          Speaker
+        </div>
+        <div class="glass-box rounded-2xl sm:rounded-3xl px-5 sm:px-8 py-5 sm:py-6 min-h-[120px] sm:min-h-[145px] relative">
+          <p id="player-text" class="text-sm sm:text-base md:text-lg text-slate-100 leading-relaxed whitespace-pre-wrap"></p>
+          <div id="player-continue-indicator" class="hidden absolute bottom-4 right-5 text-xs text-cyan-300/80 flex items-center gap-1.5 animate-pulse">
+            <span>Click, Space, or →</span>
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" /></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- End of Story Overlay -->
+      <div id="player-end-overlay" onclick="event.stopPropagation()" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-6">
+        <div class="max-w-md w-full glass-box rounded-3xl p-8 text-center space-y-5">
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-500/30">Fin</span>
+          <h2 id="player-end-title" class="text-2xl sm:text-3xl font-serif font-semibold text-white">Station Nine</h2>
+          <p class="text-sm text-slate-400">You have reached the end of this story branch.</p>
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <button onclick="restartPlayer()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">Play Again</button>
+            <button onclick="exitPlayMode()" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold text-slate-200 transition">Back to Editor</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dialogue History Log Overlay -->
+      <div id="player-history-overlay" onclick="event.stopPropagation()" class="hidden absolute inset-0 z-40 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-8">
+        <div class="max-w-2xl w-full max-h-[82vh] glass-box rounded-3xl flex flex-col overflow-hidden">
+          <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-white">Dialogue Log</h3>
+            <button onclick="toggleHistoryLog()" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div id="player-history-list" class="flex-1 overflow-y-auto p-6 space-y-4"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== QUICK IMPORT MODAL (StoryArc JSON + Text & Images) ==================== -->
+  <div id="import-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-studio-panel border border-white/15 rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Modal Header & Tabs -->
+      <div class="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-studio-bg/60">
+        <div class="flex items-center gap-3">
+          <h2 class="text-base sm:text-lg font-bold text-white">Quick Import</h2>
+          <div class="flex items-center bg-studio-bg p-1 rounded-xl border border-white/10">
+            <button id="import-tab-storyarc" onclick="switchImportTab('storyarc')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 transition">
+              StoryArc JSON
+            </button>
+            <button id="import-tab-text" onclick="switchImportTab('text')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white border border-transparent transition">
+              Text &amp; Images
+            </button>
+          </div>
+        </div>
+        <button onclick="closeImportModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <div class="flex-1 overflow-y-auto p-5">
+
+        <!-- TAB 1: STORYARC JSON IMPORTER -->
+        <div id="import-pane-storyarc" class="space-y-5">
+          <!-- Top Banner + Sample Button -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-cyan-950/50 via-indigo-950/40 to-studio-surface border border-cyan-500/25">
+            <div>
+              <h3 class="text-sm font-bold text-white">Import StoryArc Timeline JSON as Visual Novel Outline</h3>
+              <p class="text-xs text-slate-300 mt-0.5">Converts StoryArc panels, links, characters, locations, objects, and beats into scenes, choices, sprites, and Codex lore.</p>
+            </div>
+            <button onclick="loadSampleStoryArc()" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/20 transition shrink-0 flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
+              Load Sample StoryArc (Echo-7)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left: Dropzone & Collapsible Paste JSON -->
+            <div class="lg:col-span-6 space-y-4">
+              <div
+                id="storyarc-dropzone"
+                onclick="document.getElementById('storyarc-file-input').click()"
+                class="border-2 border-dashed border-white/15 hover:border-cyan-400/60 rounded-2xl p-6 text-center cursor-pointer transition bg-studio-bg/60"
+              >
+                <input id="storyarc-file-input" type="file" accept=".json" class="hidden" onchange="handleStoryArcFileUpload(event.target.files[0])" />
+                <div class="w-11 h-11 rounded-xl bg-cyan-500/15 text-cyan-400 mx-auto flex items-center justify-center mb-2.5">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m6.75 12l-3-3m0 0l-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>
+                </div>
+                <p class="text-sm font-semibold text-slate-200">Drop StoryArc <code class="text-cyan-300">.json</code> file here</p>
+                <p class="text-xs text-slate-400 mt-1">or click to browse from your computer</p>
+              </div>
+
+              <!-- Collapsible Paste StoryArc JSON -->
+              <div class="rounded-xl border border-white/10 bg-studio-bg/50 overflow-hidden">
+                <button onclick="togglePasteStoryArc()" class="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-slate-300 hover:bg-white/5 transition">
+                  <span>Paste StoryArc JSON manually</span>
+                  <svg id="paste-sa-chevron" class="w-4 h-4 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
+                </button>
+                <div id="paste-sa-wrap" class="hidden p-3 border-t border-white/10 space-y-2">
+                  <textarea
+                    id="storyarc-paste-input"
+                    rows="6"
+                    placeholder='{"version": 5, "panels": [...], "links": [...], "characters": [...]}'
+                    class="w-full bg-studio-panel border border-white/10 focus:border-cyan-500 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none resize-y"
+                  ></textarea>
+                  <button onclick="parseStoryArcFromTextarea()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition">
+                    Parse Pasted JSON
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live Parsed Preview Summary -->
+              <div id="storyarc-preview-card" class="rounded-2xl border border-white/10 bg-studio-bg/70 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Parsed StoryArc Summary</span>
+                  <span id="sa-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-slate-400">Waiting for JSON</span>
+                </div>
+                <div id="sa-counts-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center">
+                  <div class="p-2 rounded-xl bg-studio-panel border border-white/5">
+                    <div id="sa-count-panels" class="text-base font-bold text-white">0</div>
+                    <div class="text-[10px] text-slate-400">Panels</div>
+                  </div>
+                  <div class="p-2 rounded-xl bg-studio-panel border border-white/5">
+                    <div id="sa-count-links" class="text-base font-bold text-cyan-300">0</div>
+                    <div id="sa-count-links-sub" class="text-[10px] text-slate-400">Links</div>
+                  </div>
+                  <div class="p-2 rounded-xl bg-studio-panel border border-white/5">
+                    <div id="sa-count-chars" class="text-base font-bold text-indigo-300">0</div>
+                    <div class="text-[10px] text-slate-400">Characters</div>
+                  </div>
+                  <div class="p-2 rounded-xl bg-studio-panel border border-white/5">
+                    <div id="sa-count-locs" class="text-base font-bold text-emerald-300">0</div>
+                    <div class="text-[10px] text-slate-400">Locations</div>
+                  </div>
+                  <div class="p-2 rounded-xl bg-studio-panel border border-white/5">
+                    <div id="sa-count-objs" class="text-base font-bold text-amber-300">0</div>
+                    <div class="text-[10px] text-slate-400">Objects</div>
+                  </div>
+                </div>
+                <div id="sa-panel-preview-list" class="space-y-1.5 max-h-32 overflow-y-auto text-xs text-slate-400">
+                  <p class="italic text-slate-500">Load a StoryArc file or click "Load Sample StoryArc (Echo-7)" to preview panels.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Configurable Import Options -->
+            <div class="lg:col-span-6 bg-studio-bg/60 border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-5">
+              <div class="space-y-4">
+                <!-- Option A: Outline Expansion Mode -->
+                <div class="space-y-2">
+                  <label class="text-xs font-bold uppercase tracking-wider text-indigo-300">1. Outline Expansion Mode</label>
+                  <label class="flex items-start gap-3 p-3 rounded-xl border border-white/10 bg-studio-panel/80 cursor-pointer hover:border-indigo-500/50 transition">
+                    <input type="radio" name="sa-expansion" value="compact" checked class="mt-0.5 accent-indigo-500" />
+                    <div>
+                      <div class="text-xs font-semibold text-white">1 Scene per Panel (Compact Outline)</div>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Creates 1 scene per StoryArc panel using its act, title, summary, and image, with all character/location/object beats tucked in the Inspector Notes card.</p>
+                    </div>
+                  </label>
+                  <label class="flex items-start gap-3 p-3 rounded-xl border border-white/10 bg-studio-panel/80 cursor-pointer hover:border-indigo-500/50 transition">
+                    <input type="radio" name="sa-expansion" value="detailed" class="mt-0.5 accent-indigo-500" />
+                    <div>
+                      <div class="text-xs font-semibold text-white">Expand Character Beats (Detailed Draft)</div>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Creates an establishing narration scene for each panel followed by starter dialogue scenes for every character beat in that panel.</p>
+                    </div>
+                  </label>
+                </div>
+
+                <!-- Option B: Link Mapping -->
+                <div class="space-y-2 pt-3 border-t border-white/10">
+                  <label class="text-xs font-bold uppercase tracking-wider text-cyan-300">2. Link Mapping</label>
+                  <label class="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
+                    <input id="sa-opt-direct-links" type="checkbox" checked class="rounded accent-cyan-500" />
+                    <span>Convert <strong class="text-white">direct links</strong> into labeled choices</span>
+                  </label>
+                  <label class="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
+                    <input id="sa-opt-indirect-links" type="checkbox" checked class="rounded accent-cyan-500" />
+                    <span>Include <strong class="text-amber-300">indirect links</strong> as optional / echo branches</span>
+                  </label>
+                </div>
+
+                <!-- Option C: Visuals -->
+                <div class="space-y-2 pt-3 border-t border-white/10">
+                  <label class="text-xs font-bold uppercase tracking-wider text-emerald-300">3. Visuals &amp; Sprites</label>
+                  <label class="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
+                    <input id="sa-opt-import-images" type="checkbox" checked class="rounded accent-emerald-500" />
+                    <span>Import panel images as scene backgrounds &amp; Asset Library items</span>
+                  </label>
+                  <label class="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
+                    <input id="sa-opt-gen-sprites" type="checkbox" checked class="rounded accent-emerald-500" />
+                    <span>Auto-generate stylized SVG character sprites when avatars are blank</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- CTA Button -->
+              <button
+                id="btn-build-storyarc"
+                onclick="buildStoryboardFromStoryArc()"
+                disabled
+                class="w-full py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-cyan-500 via-indigo-500 to-violet-600 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" /></svg>
+                Build Outline into Storyboard
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: TEXT & IMAGES QUICK IMPORT -->
+        <div id="import-pane-text" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-slate-400">Upload a sequence of images, paste your narrative separated by blank lines, and auto-generate scenes.</p>
+            <button onclick="loadQuickSample()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-studio-surface hover:bg-studio-hover border border-white/10 text-amber-300 transition">
+              Load Sample Script
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left: Image Uploader -->
+            <div class="lg:col-span-5 bg-studio-bg/60 border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider">1. Scene Images</h3>
+                <span id="quick-img-count" class="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-slate-300">0 images</span>
+              </div>
+              <div
+                id="quick-dropzone"
+                onclick="document.getElementById('quick-file-input').click()"
+                class="border-2 border-dashed border-white/15 hover:border-indigo-400/60 rounded-xl p-5 text-center transition cursor-pointer bg-studio-panel/60"
+              >
+                <input id="quick-file-input" type="file" accept="image/*" multiple class="hidden" onchange="handleQuickImageUpload(event.target.files)" />
+                <p class="text-xs font-semibold text-slate-200">Drag &amp; drop images or click to browse</p>
+                <p class="text-[11px] text-slate-400 mt-1">PNG, JPG, WebP, SVG</p>
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <button onclick="importAssetsToQuick()" class="text-cyan-400 hover:text-cyan-300 font-medium">+ Use library images</button>
+                <button onclick="clearQuickImages()" class="text-slate-400 hover:text-rose-400">Clear</button>
+              </div>
+              <div id="quick-image-list" class="space-y-1.5 max-h-[240px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Right: Narrative Text -->
+            <div class="lg:col-span-7 bg-studio-bg/60 border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider">2. Narrative Script</h3>
+                <div class="flex gap-1.5 text-[10px]">
+                  <span class="px-2 py-0.5 rounded bg-white/5 text-slate-300 font-mono">Speaker: Dialogue</span>
+                  <span class="px-2 py-0.5 rounded bg-white/5 text-amber-300 font-mono">[Choice: Text -&gt; 3]</span>
+                </div>
+              </div>
+              <textarea
+                id="quick-narrative-input"
+                rows="10"
+                placeholder="Rain patters against the neon-lit glass of the observatory.&#10;&#10;Elena: Are you sure the signal came from Sector 4?&#10;[Choice: Investigate Sector 4 -> 3]&#10;[Choice: Alert Command First -> 4]"
+                class="w-full flex-1 bg-studio-panel border border-white/10 focus:border-indigo-500 rounded-xl p-3.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none leading-relaxed resize-none"
+              ></textarea>
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                <div class="flex flex-wrap items-center gap-3 text-xs">
+                  <select id="quick-mapping-mode" class="bg-studio-panel border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none">
+                    <option value="even">Evenly distribute images</option>
+                    <option value="cycle">Cycle images</option>
+                  </select>
+                  <select id="quick-default-transition" class="bg-studio-panel border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none">
+                    <option value="fade">Fade</option>
+                    <option value="kenburns">Zoom / Ken Burns</option>
+                    <option value="slide">Slide</option>
+                    <option value="none">None</option>
+                  </select>
+                </div>
+                <button onclick="buildVisualNovelFromQuick()" class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/25 transition">
+                  Build Visual Novel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CODEX MODAL (Characters, Locations, Objects) ==================== -->
+  <div id="codex-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-studio-panel border border-white/15 rounded-2xl w-full max-w-4xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-studio-bg/60">
+        <div class="flex items-center gap-3">
+          <h2 class="text-base sm:text-lg font-bold text-white">Story Codex</h2>
+          <div class="flex items-center bg-studio-bg p-1 rounded-xl border border-white/10">
+            <button id="codex-tab-characters" onclick="switchCodexTab('characters')" class="px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">Characters</button>
+            <button id="codex-tab-locations" onclick="switchCodexTab('locations')" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Locations</button>
+            <button id="codex-tab-objects" onclick="switchCodexTab('objects')" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Objects</button>
+          </div>
+        </div>
+        <button onclick="closeCodexModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div id="codex-content" class="flex-1 overflow-y-auto p-5 space-y-4">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GENERIC CONFIRM / NEW PROJECT MODAL ==================== -->
+  <div id="studio-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-studio-panel border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <h3 id="modal-title" class="text-lg font-bold text-white">Modal</h3>
+      <p id="modal-body" class="text-sm text-slate-400"></p>
+      <div id="modal-actions" class="flex flex-col sm:flex-row justify-end gap-2 pt-2"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /* =========================================================================
+       1. COLOR & SVG HELPERS
+       ========================================================================= */
+    function svgToDataUrl(svgStr) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr.trim());
+    }
+
+    const COLOR_MAP = {
+      cyan: '#06b6d4',
+      amber: '#f59e0b',
+      rose: '#f43f5e',
+      emerald: '#10b981',
+      indigo: '#6366f1',
+      teal: '#14b8a6',
+      orange: '#f97316',
+      violet: '#8b5cf6',
+      purple: '#a855f7',
+      blue: '#3b82f6',
+      pink: '#ec4899'
+    };
+
+    function resolveColorHex(colorName, fallback = '#6366f1') {
+      if (!colorName) return fallback;
+      if (colorName.startsWith('#')) return colorName;
+      return COLOR_MAP[String(colorName).toLowerCase()] || fallback;
+    }
+
+    /**
+     * Generates a clean, stylized SVG character sprite portrait colored by
+     * the character's StoryArc color token, displaying initials and role badge.
+     */
+    function generateStylizedCharacterSprite(character) {
+      const hex = resolveColorHex(character.color, '#06b6d4');
+      const name = (character.name || 'Character').trim();
+      const initials = name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      const roleShort = (character.role || 'Cast').split('•')[0].trim().slice(0, 22);
+
+      return svgToDataUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 560">
+          <defs>
+            <linearGradient id="bgGlow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${hex}" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#090d18" stop-opacity="0.02"/>
+            </linearGradient>
+            <linearGradient id="suitGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#1e293b"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+          </defs>
+          <!-- Soft Aura Halo -->
+          <circle cx="210" cy="215" r="142" fill="url(#bgGlow)"/>
+          <circle cx="210" cy="215" r="118" fill="none" stroke="${hex}" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="10 8"/>
+          <!-- Shoulders / Torso Silhouette -->
+          <path d="M56,560 C64,418 112,354 156,336 L264,336 C308,354 356,418 364,560 Z" fill="url(#suitGrad)" stroke="${hex}" stroke-opacity="0.7" stroke-width="3.5"/>
+          <!-- Collar Accent -->
+          <path d="M158,336 L210,418 L262,336" fill="none" stroke="${hex}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- Head & Neck -->
+          <rect x="184" y="276" width="52" height="68" rx="16" fill="#cbd5e1"/>
+          <ellipse cx="210" cy="210" rx="68" ry="80" fill="#e2e8f0" stroke="${hex}" stroke-opacity="0.45" stroke-width="3"/>
+          <!-- Stylized Crest / Initials Medallion -->
+          <circle cx="210" cy="210" r="46" fill="#0f172a" stroke="${hex}" stroke-width="3"/>
+          <text x="210" y="224" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="36" font-weight="800" fill="${hex}">${escapeXml(initials)}</text>
+          <!-- Role Badge Pill -->
+          <rect x="85" y="458" width="250" height="36" rx="18" fill="#0b1120" stroke="${hex}" stroke-opacity="0.8" stroke-width="2"/>
+          <text x="210" y="481" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="600" fill="#f1f5f9">${escapeXml(roleShort)}</text>
+        </svg>
+      `);
+    }
+
+    function escapeXml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    /* =========================================================================
+       2. PRELOADED DEMO PROJECT: "STATION NINE"
+       ========================================================================= */
+    function createDemoAssets() {
+      const bgDocking = svgToDataUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+          <defs>
+            <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#050814"/><stop offset="55%" stop-color="#111833"/><stop offset="100%" stop-color="#1e1b4b"/>
+            </linearGradient>
+            <radialGradient id="planet" cx="72%" cy="32%" r="32%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.9"/><stop offset="55%" stop-color="#1d4ed8" stop-opacity="0.7"/><stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#sky1)"/>
+          <circle cx="920" cy="230" r="210" fill="url(#planet)"/>
+          <g fill="#e0f2fe" opacity="0.8">
+            <circle cx="140" cy="110" r="1.5"/><circle cx="320" cy="80" r="2"/><circle cx="510" cy="150" r="1.2"/>
+            <circle cx="670" cy="95" r="1.8"/><circle cx="1140" cy="120" r="2"/><circle cx="230" cy="210" r="1.3"/>
+          </g>
+          <path d="M0,0 L1280,0 L1280,720 L0,720 Z M120,90 L1160,90 L1100,450 L180,450 Z" fill="#0d1220" fill-rule="evenodd"/>
+          <polygon points="120,90 1160,90 1100,450 180,450" fill="none" stroke="#334155" stroke-width="6"/>
+          <polygon points="0,720 180,450 1100,450 1280,720" fill="#090d18"/>
+          <rect x="210" y="425" width="860" height="4" fill="#f59e0b" opacity="0.75"/>
+        </svg>
+      `);
+
+      const bgCorridor = svgToDataUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+          <defs>
+            <linearGradient id="corBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#090d16"/><stop offset="50%" stop-color="#1e1b2e"/><stop offset="100%" stop-color="#090b12"/></linearGradient>
+            <radialGradient id="amberGlow" cx="50%" cy="46%" r="35%"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.45"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#corBg)"/><rect width="1280" height="720" fill="url(#amberGlow)"/>
+          <g fill="none" stroke="#334155" stroke-width="14">
+            <rect x="80" y="50" width="1120" height="620" rx="24"/>
+            <rect x="220" y="120" width="840" height="480" rx="18" stroke="#293548" stroke-width="10"/>
+            <rect x="350" y="185" width="580" height="350" rx="14" stroke="#1e293b" stroke-width="8"/>
+          </g>
+          <rect x="530" y="275" width="220" height="175" fill="#111827" stroke="#f59e0b" stroke-opacity="0.6" stroke-width="3"/>
+          <line x1="500" y1="480" x2="260" y2="720" stroke="#f59e0b" stroke-width="4" stroke-opacity="0.7"/>
+          <line x1="780" y1="480" x2="1020" y2="720" stroke="#f59e0b" stroke-width="4" stroke-opacity="0.7"/>
+        </svg>
+      `);
+
+      const bgBiodome = svgToDataUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+          <defs>
+            <linearGradient id="bioSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#042f2e"/><stop offset="60%" stop-color="#0f172a"/><stop offset="100%" stop-color="#020617"/></linearGradient>
+            <radialGradient id="bioGlow" cx="50%" cy="40%" r="45%"><stop offset="0%" stop-color="#10b981" stop-opacity="0.45"/><stop offset="100%" stop-color="#064e3b" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#bioSky)"/><rect width="1280" height="720" fill="url(#bioGlow)"/>
+          <g stroke="#34d399" stroke-opacity="0.22" stroke-width="2" fill="none">
+            <path d="M0,520 Q640,-120 1280,520"/><path d="M160,720 Q640,40 1120,720"/>
+          </g>
+          <ellipse cx="220" cy="600" rx="220" ry="140" fill="#065f46" opacity="0.9"/>
+          <ellipse cx="1060" cy="610" rx="240" ry="150" fill="#065f46" opacity="0.9"/>
+          <g fill="#6ee7b7" opacity="0.85"><circle cx="340" cy="490" r="6"/><circle cx="880" cy="470" r="7"/><circle cx="640" cy="370" r="9"/></g>
+        </svg>
+      `);
+
+      const bgNebula = svgToDataUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+          <defs>
+            <linearGradient id="nebBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#090517"/><stop offset="50%" stop-color="#2e1065"/><stop offset="100%" stop-color="#0f172a"/></linearGradient>
+            <radialGradient id="neb1" cx="35%" cy="38%" r="40%"><stop offset="0%" stop-color="#c084fc" stop-opacity="0.7"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#nebBg)"/><rect width="1280" height="720" fill="url(#neb1)"/>
+          <rect x="0" y="540" width="1280" height="180" fill="#090b12"/>
+          <line x1="0" y1="540" x2="1280" y2="540" stroke="#a855f7" stroke-width="4" stroke-opacity="0.7"/>
+        </svg>
+      `);
+
+      const bgCore = svgToDataUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+          <defs>
+            <radialGradient id="coreLight" cx="50%" cy="42%" r="48%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.95"/><stop offset="35%" stop-color="#6366f1" stop-opacity="0.45"/><stop offset="100%" stop-color="#030712" stop-opacity="1"/>
+            </radialGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#coreLight)"/>
+          <g fill="none" stroke="#bae6fd" stroke-opacity="0.6">
+            <circle cx="640" cy="300" r="190" stroke-width="2" stroke-dasharray="24 14"/>
+            <circle cx="640" cy="300" r="140" stroke-width="4" stroke-opacity="0.8"/>
+          </g>
+          <circle cx="640" cy="300" r="46" fill="#e0f2fe" opacity="0.9"/>
+          <polygon points="560,490 720,490 920,720 360,720" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="2"/>
+        </svg>
+      `);
+
+      const spriteVance = svgToDataUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 560">
+          <path d="M60,560 C65,420 110,360 155,340 L265,340 C310,360 355,420 360,560 Z" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="3"/>
+          <path d="M160,340 L210,420 L260,340" fill="none" stroke="#f59e0b" stroke-width="4"/>
+          <rect x="184" y="275" width="52" height="75" rx="16" fill="#cbd5e1"/>
+          <ellipse cx="210" cy="215" rx="68" ry="82" fill="#e2e8f0"/>
+          <path d="M140,205 C140,120 280,115 280,205 C265,165 235,155 205,160 C175,165 155,175 140,205 Z" fill="#1e293b"/>
+          <rect x="160" y="198" width="100" height="22" rx="11" fill="#0f172a"/>
+          <rect x="172" y="205" width="76" height="8" rx="4" fill="#38bdf8"/>
+        </svg>
+      `);
+
+      const spriteAura = svgToDataUrl(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 560">
+          <defs>
+            <linearGradient id="holo" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#c084fc" stop-opacity="0.92"/><stop offset="65%" stop-color="#38bdf8" stop-opacity="0.72"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0.1"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="210" cy="530" rx="130" ry="18" fill="none" stroke="#38bdf8" stroke-width="3" stroke-opacity="0.7"/>
+          <path d="M105,530 C115,400 145,345 178,330 L242,330 C275,345 305,400 315,530 Z" fill="url(#holo)"/>
+          <ellipse cx="210" cy="220" rx="58" ry="72" fill="url(#holo)"/>
+          <circle cx="190" cy="215" r="5" fill="#ffffff"/><circle cx="230" cy="215" r="5" fill="#ffffff"/>
+        </svg>
+      `);
+
+      return [
+        { id: 'asset_docking', name: 'Orbital Docking Bay', dataUrl: bgDocking },
+        { id: 'asset_corridor', name: 'Flickering Corridor', dataUrl: bgCorridor },
+        { id: 'asset_biodome', name: 'Bio-Dome Conservatory', dataUrl: bgBiodome },
+        { id: 'asset_nebula', name: 'Observation Deck', dataUrl: bgNebula },
+        { id: 'asset_core', name: 'AI Core Chamber', dataUrl: bgCore },
+        { id: 'asset_vance', name: 'Cmdr. Vance (Sprite)', dataUrl: spriteVance },
+        { id: 'asset_aura', name: 'AURA Hologram (Sprite)', dataUrl: spriteAura }
+      ];
+    }
+
+    function createDemoProject() {
+      const assets = createDemoAssets();
+      const getUrl = (id) => assets.find(a => a.id === id).dataUrl;
+
+      return {
+        title: 'Station Nine',
+        assets: assets,
+        codex: { characters: [], locations: [], objects: [] },
+        scenes: [
+          {
+            id: 'scene_1',
+            title: 'Orbital Docking',
+            actBadge: 'Prologue • Docking Bay 4',
+            background: getUrl('asset_docking'),
+            sprite: '',
+            spritePosition: 'center',
+            sprite2: '',
+            sprite2Position: 'right',
+            speaker: '',
+            speakerColor: '#6366f1',
+            text: 'Three months after the blackout, your shuttle locks onto Orbital Research Station Nine. Outside the frost-rimmed viewport, a pale blue giant hangs silent in the dark.',
+            transition: 'kenburns',
+            choices: [],
+            storyArcMeta: null
+          },
+          {
+            id: 'scene_2',
+            title: 'Emergency Bulkhead',
+            actBadge: 'Act I • Corridor B',
+            background: getUrl('asset_corridor'),
+            sprite: getUrl('asset_vance'),
+            spritePosition: 'left',
+            sprite2: '',
+            sprite2Position: 'right',
+            speaker: 'Commander Vance',
+            speakerColor: '#f59e0b',
+            text: 'Airlock pressure is holding, but emergency lighting is all we have left. The distress beacon is still looping from somewhere deep inside the ring. Where do we check first?',
+            transition: 'slide',
+            choices: [
+              { text: 'Check the Bio-Dome Conservatory', targetSceneId: 'scene_3' },
+              { text: 'Head straight to the Observation Deck', targetSceneId: 'scene_4' }
+            ],
+            storyArcMeta: null
+          },
+          {
+            id: 'scene_3',
+            title: 'The Bioluminescent Signal',
+            actBadge: 'Act II • Bio-Dome',
+            background: getUrl('asset_biodome'),
+            sprite: getUrl('asset_vance'),
+            spritePosition: 'left',
+            sprite2: getUrl('asset_aura'),
+            sprite2Position: 'right',
+            speaker: 'AURA',
+            speakerColor: '#06b6d4',
+            text: 'Bioluminescent spores drift through the glass canopy. A translucent hologram flickers to life beside the central fern bed: "Welcome back, Navigator. The crew did not vanish—they uploaded."',
+            transition: 'fade',
+            choices: [
+              { text: 'Follow AURA to the AI Core Chamber', targetSceneId: 'scene_5' }
+            ],
+            storyArcMeta: null
+          },
+          {
+            id: 'scene_4',
+            title: 'Nebula Telemetry',
+            actBadge: 'Act II • Observation Deck',
+            background: getUrl('asset_nebula'),
+            sprite: getUrl('asset_vance'),
+            spritePosition: 'left',
+            sprite2: '',
+            sprite2Position: 'right',
+            speaker: 'Commander Vance',
+            speakerColor: '#f59e0b',
+            text: 'Violet nebula light floods the deck. On the console, a final telemetry log blinks: "Core resonance stable. Waiting for one last witness before departure."',
+            transition: 'fade',
+            choices: [
+              { text: 'Descend into the AI Core Chamber', targetSceneId: 'scene_5' }
+            ],
+            storyArcMeta: null
+          },
+          {
+            id: 'scene_5',
+            title: 'Resonance Core',
+            actBadge: 'Act III • AI Core Chamber',
+            background: getUrl('asset_core'),
+            sprite: getUrl('asset_aura'),
+            spritePosition: 'center',
+            sprite2: '',
+            sprite2Position: 'right',
+            speaker: 'AURA',
+            speakerColor: '#8b5cf6',
+            text: 'The Core hums like a quiet choir, rings of light turning in slow harmony. "Station Nine is ready to cross the veil," AURA whispers. "Will you stay with the stars, or wake them?"',
+            transition: 'kenburns',
+            choices: [],
+            storyArcMeta: null
+          }
+        ]
+      };
+    }
+
+    /* =========================================================================
+       3. EXACT SAMPLE STORYARC JSON ("Echo-7", version 5)
+       ========================================================================= */
+    const SAMPLE_STORYARC_ECHO7 = {
+      version: 5,
+      panels: [
+        {
+          id: 'panel-1',
+          x: 56,
+          y: 108,
+          act: 'Act I • Signal',
+          title: 'Harmonic at Echo-7',
+          text: 'Aboard Relay Station Echo-7, Mara Vance matches a repeating 40-second distress harmonic to her Fractured Star-Chart while Captain Hale locks down the deck with his Override Keycard.',
+          accent: 'cyan',
+          image: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20180%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g1%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23090d18%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231e1b4b%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22180%22%20fill%3D%22url(%23g1)%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%2262%22%20cy%3D%2228%22%20r%3D%221.4%22%20fill%3D%22%23e2e8f0%22%20opacity%3D%220.75%22%2F%3E%3Ccircle%20cx%3D%22152%22%20cy%3D%2222%22%20r%3D%221.3%22%20fill%3D%22%2338bdf8%22%2F%3E%3Ccircle%20cx%3D%22326%22%20cy%3D%2236%22%20r%3D%221.7%22%20fill%3D%22%23e2e8f0%22%20opacity%3D%220.6%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M24%20132%20Q200%2072%20376%20132%20L400%20180%20L0%20180%20Z%22%20fill%3D%22%230f172a%22%20stroke%3D%22%23334155%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Crect%20x%3D%22128%22%20y%3D%22102%22%20width%3D%22144%22%20height%3D%2232%22%20rx%3D%226%22%20fill%3D%22%23111827%22%20stroke%3D%22%2306b6d4%22%20stroke-width%3D%221.6%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M142%20118%20Q165%20106%20184%20118%20T228%20118%20T258%20114%22%20fill%3D%22none%22%20stroke%3D%22%2322d3ee%22%20stroke-width%3D%222.2%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%2252%22%20r%3D%2218%22%20fill%3D%22%2306b6d4%22%20opacity%3D%220.16%22%2F%3E%3Ccircle%20cx%3D%22200%22%20cy%3D%2252%22%20r%3D%226%22%20fill%3D%22%2338bdf8%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2Fsvg%3E',
+          characterIds: ['char-mara', 'char-hale'],
+          locationIds: ['loc-echo7'],
+          objectIds: ['obj-starchart', 'obj-keycard']
+        },
+        {
+          id: 'panel-2',
+          x: 434,
+          y: 74,
+          act: 'Act I • Breach',
+          title: 'The Cryo Vault Compromised',
+          text: 'Descending to The Cryo Vault, Mara catches Dr. Orin Kael bypassing the sub-zero seal with the stolen Override Keycard and secures the Encrypted Blackbox before the bulkhead locks.',
+          accent: 'rose',
+          image: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20180%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cdefs%3E%3CradialGradient%20id%3D%22g2%22%20cx%3D%2250%25%22%20cy%3D%2248%25%22%20r%3D%2260%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23a855f7%22%20stop-opacity%3D%220.28%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23090d18%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22180%22%20fill%3D%22url(%23g2)%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Crect%20x%3D%22116%22%20y%3D%2218%22%20width%3D%22168%22%20height%3D%22144%22%20rx%3D%2210%22%20fill%3D%22%23111827%22%20stroke%3D%22%23334155%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%2290%22%20r%3D%2242%22%20fill%3D%22%231e293b%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%2290%22%20r%3D%2220%22%20fill%3D%22none%22%20stroke%3D%22%23c084fc%22%20stroke-width%3D%222.4%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cline%20x1%3D%22200%22%20y1%3D%2252%22%20x2%3D%22200%22%20y2%3D%22128%22%20stroke%3D%22%23475569%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cline%20x1%3D%22162%22%20y1%3D%2290%22%20x2%3D%22238%22%20y2%3D%2290%22%20stroke%3D%22%23475569%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Crect%20x%3D%22298%22%20y%3D%2274%22%20width%3D%2224%22%20height%3D%2236%22%20rx%3D%224%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23f43f5e%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22310%22%20cy%3D%2286%22%20r%3D%224%22%20fill%3D%22%23f43f5e%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2Fsvg%3E',
+          characterIds: ['char-mara', 'char-kael'],
+          locationIds: ['loc-cryo'],
+          objectIds: ['obj-keycard', 'obj-blackbox']
+        },
+        {
+          id: 'panel-3',
+          x: 812,
+          y: 138,
+          act: 'Act II • Standoff',
+          title: 'Lockdown in Hangar Bay',
+          text: 'Inside the evacuated Orbital Hangar Bay, Captain Hale seals the launch bay, takes custody of the Encrypted Blackbox, and confronts Dr. Kael with the unredacted telemetry.',
+          accent: 'amber',
+          image: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20180%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g3%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23071321%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230f2937%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22180%22%20fill%3D%22url(%23g3)%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cpolygon%20points%3D%2240%2C160%20110%2C42%20290%2C42%20360%2C160%22%20fill%3D%22%230f172a%22%20stroke%3D%22%23334155%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cline%20x1%3D%22110%22%20y1%3D%2242%22%20x2%3D%22290%22%20y2%3D%2242%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%223%22%20stroke-dasharray%3D%2210%206%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22116%22%20rx%3D%2284%22%20ry%3D%2218%22%20fill%3D%22%231e293b%22%20stroke%3D%22%2310b981%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%2292%22%20r%3D%2214%22%20fill%3D%22%23fbbf24%22%20opacity%3D%220.85%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2Fsvg%3E',
+          characterIds: ['char-hale', 'char-kael'],
+          locationIds: ['loc-hangar'],
+          objectIds: ['obj-blackbox', 'obj-starchart']
+        },
+        {
+          id: 'panel-4',
+          x: 1190,
+          y: 88,
+          act: 'Act III • Beacon',
+          title: 'Harmonic Alignment',
+          text: 'Returning to Relay Station Echo-7, Hale lifts lockdown with the Override Keycard while Mara pairs the decoded Encrypted Blackbox and Fractured Star-Chart to broadcast the beacon.',
+          accent: 'indigo',
+          image: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20180%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22g4%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e1b4b%22%2F%3E%3Cstop%20offset%3D%2258%25%22%20stop-color%3D%22%23312e81%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230f172a%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22180%22%20fill%3D%22url(%23g4)%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cpolygon%20points%3D%22104%2C160%20190%2C18%20210%2C18%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.35%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cpolygon%20points%3D%22296%2C160%20190%2C18%20210%2C18%22%20fill%3D%22%23fbbf24%22%20opacity%3D%220.32%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%2246%22%20r%3D%2224%22%20fill%3D%22%23fef08a%22%20opacity%3D%220.3%22%2F%3E%3Ccircle%20cx%3D%22200%22%20cy%3D%2246%22%20r%3D%229%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M0%20146%20Q100%20134%20200%20146%20T400%20144%20L400%20180%20L0%20180%20Z%22%20fill%3D%22%230b1120%22%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2Fsvg%3E',
+          characterIds: ['char-mara', 'char-hale', 'char-kael'],
+          locationIds: ['loc-echo7', 'loc-hangar'],
+          objectIds: ['obj-blackbox', 'obj-starchart', 'obj-keycard']
+        }
+      ],
+      links: [
+        { id: 'link-1', from: 'panel-1', to: 'panel-2', type: 'direct', label: 'Traces vault alert' },
+        { id: 'link-2', from: 'panel-2', to: 'panel-3', type: 'direct', label: 'Pursuit to hangar' },
+        { id: 'link-3', from: 'panel-3', to: 'panel-4', type: 'direct', label: 'Returns to Echo-7' },
+        { id: 'link-4', from: 'panel-1', to: 'panel-4', type: 'indirect', label: 'Star-chart echo' },
+        { id: 'link-5', from: 'panel-2', to: 'panel-4', type: 'indirect', label: 'Blackbox cipher key' }
+      ],
+      characters: [
+        {
+          id: 'char-mara',
+          name: 'Mara Vance',
+          role: 'Signal Archivist • Protagonist',
+          color: 'cyan',
+          avatar: '',
+          baseBio: 'Methodical deep-space signal archivist assigned to Relay Station Echo-7. Fiercely protective of unaltered telemetry logs after an unlogged blackout erased her previous vessel.',
+          bioBeats: {
+            'panel-1': { stateTag: 'Shaken', deltaType: 'revelation', update: 'Intercepts the 40-second distress harmonic at Relay Station Echo-7 and realizes it matches the missing vector on her Fractured Star-Chart.' },
+            'panel-2': { stateTag: 'Guarded', deltaType: 'conflict', update: 'Catches Dr. Kael bypassing The Cryo Vault with Captain Hale’s Override Keycard and extracts the Encrypted Blackbox before the bulkhead seals.' },
+            'panel-4': { stateTag: 'Awakened', deltaType: 'growth', update: 'Slots the decoded Encrypted Blackbox into Echo-7’s main array and broadcasts the unredacted star-chart coordinates across the sector.' }
+          }
+        },
+        {
+          id: 'char-hale',
+          name: 'Captain Hale',
+          role: 'Station Commander',
+          color: 'amber',
+          avatar: '',
+          baseBio: 'Veteran commander of Relay Station Echo-7. Maintains strict deck discipline while quietly carrying guilt over the sealed Cryo Vault directive.',
+          bioBeats: {
+            'panel-1': { stateTag: 'Cautious', deltaType: 'conflict', update: 'Orders an immediate comms lockdown at Echo-7 and keeps the Override Keycard secured in his command harness.' },
+            'panel-3': { stateTag: 'Tested', deltaType: 'revelation', update: 'Corners Kael inside Orbital Hangar Bay, takes custody of the Encrypted Blackbox, and verifies fleet command never authorized the blackout.' },
+            'panel-4': { stateTag: 'Steadfast', deltaType: 'growth', update: 'Lifts station lockdown and grants Mara full override authority to ignite the long-range harmonic beacon.' }
+          }
+        },
+        {
+          id: 'char-kael',
+          name: 'Dr. Orin Kael',
+          role: 'Telemetry Engineer',
+          color: 'rose',
+          avatar: '',
+          baseBio: 'Brilliant communications engineer dispatched to recalibrate Echo-7’s array. Polished in briefings, yet privately tasked with erasing the Encrypted Blackbox.',
+          bioBeats: {
+            'panel-2': { stateTag: 'Calculating', deltaType: 'shift', update: 'Uses the stolen Override Keycard to trigger a silent breach of The Cryo Vault ahead of the scheduled inspection.' },
+            'panel-3': { stateTag: 'Cornered', deltaType: 'conflict', update: 'Intercepted by Captain Hale in Orbital Hangar Bay as his shuttle preps for launch; his forged orders collapse when the Blackbox plays aloud.' },
+            'panel-4': { stateTag: 'Humbled', deltaType: 'revelation', update: 'Assists Mara at Relay Station Echo-7 with final harmonic alignment as the sector beacon stabilizes.' }
+          }
+        }
+      ],
+      locations: [
+        {
+          id: 'loc-echo7',
+          name: 'Relay Station Echo-7',
+          regionType: 'Orbital Station',
+          color: 'emerald',
+          image: '',
+          baseDescription: 'Circular deep-space listening hub perched above the meridian rift. Houses the parabolic telemetry array, archive consoles, and station-wide lockdown controls.',
+          locationBeats: {
+            'panel-1': { statusTag: 'Lockdown', changeType: 'access', notes: 'Captain Hale seals auxiliary comms decks after the repeating 40-second harmonic triggers archive alerts.' },
+            'panel-4': { statusTag: 'Operational', changeType: 'atmosphere', notes: 'Lockdown lifted; viewport shutters retract as twin harmonic beams illuminate the command ring.' }
+          }
+        },
+        {
+          id: 'loc-cryo',
+          name: 'The Cryo Vault',
+          regionType: 'Restricted Vault',
+          color: 'teal',
+          image: '',
+          baseDescription: 'Sub-zero biometric archive chamber three decks below Echo-7’s command ring. Stores cold-stasis flight recorders and sealed command directives.',
+          locationBeats: {
+            'panel-2': { statusTag: 'Breached', changeType: 'damage', notes: 'Outer seal bypassed with the Override Keycard; stasis rack #4 vents frost and trips silent deck-wide alarms.' }
+          }
+        },
+        {
+          id: 'loc-hangar',
+          name: 'Orbital Hangar Bay',
+          regionType: 'Docking Bay',
+          color: 'cyan',
+          image: '',
+          baseDescription: 'Pressurized launch cavern lined with magnetic gantries, maintenance catwalks, and two long-range courier shuttles.',
+          locationBeats: {
+            'panel-3': { statusTag: 'Evacuated', changeType: 'access', notes: 'Airlock mag-locks slam shut during the standoff with Kael; amber decompression strobes sweep the bay.' },
+            'panel-4': { statusTag: 'Intact', changeType: 'discovery', notes: 'Shuttle telemetry syncs with Echo-7’s restored array, confirming the safe outer transit corridor.' }
+          }
+        }
+      ],
+      objects: [
+        {
+          id: 'obj-blackbox',
+          name: 'Encrypted Blackbox',
+          category: 'Tech',
+          color: 'amber',
+          image: '',
+          baseLore: 'Gold-shielded optical flight recorder holding the unredacted blackout telemetry and harmonic calibration keys from Mara’s lost expedition.',
+          objectBeats: {
+            'panel-2': { holder: 'Mara Vance', conditionTag: 'Active', eventType: 'acquired', notes: 'Mara pulls the Encrypted Blackbox from The Cryo Vault’s frosted stasis rack seconds before Kael can claim it.' },
+            'panel-3': { holder: 'Captain Hale', conditionTag: 'Active', eventType: 'transferred', notes: 'Transferred to Captain Hale inside Orbital Hangar Bay, where live playback exposes the forged blackout directive.' },
+            'panel-4': { holder: 'Mara Vance', conditionTag: 'Decoded', eventType: 'used', notes: 'Slotted into Relay Station Echo-7’s main console by Mara to unlock and broadcast the full harmonic signal.' }
+          }
+        },
+        {
+          id: 'obj-keycard',
+          name: 'Override Keycard',
+          category: 'Key Item',
+          color: 'orange',
+          image: '',
+          baseLore: 'Weighted crimson biometric clearance card required to cycle The Cryo Vault and lift station-level telemetry lockdowns.',
+          objectBeats: {
+            'panel-1': { holder: 'Captain Hale', conditionTag: 'Pristine', eventType: 'used', notes: 'Hale swipes the Override Keycard at Relay Station Echo-7 to lock down Deck 4 archive logs.' },
+            'panel-2': { holder: 'Dr. Orin Kael', conditionTag: 'Active', eventType: 'transferred', notes: 'Lifted by Kael during shift rotation and used to trigger a silent breach of The Cryo Vault.' },
+            'panel-4': { holder: 'Captain Hale', conditionTag: 'Pristine', eventType: 'used', notes: 'Recovered by Hale and swiped at Echo-7 to lift lockdown and authorize the beacon broadcast.' }
+          }
+        },
+        {
+          id: 'obj-starchart',
+          name: 'Fractured Star-Chart',
+          category: 'Relic',
+          color: 'amber',
+          image: '',
+          baseLore: 'Cracked crystalline navigation plate recovered from Mara’s previous ship; its etched vectors glow when aligned with an unlogged harmonic carrier.',
+          objectBeats: {
+            'panel-1': { holder: 'Mara Vance', conditionTag: 'Active', eventType: 'used', notes: 'Mara overlays the Fractured Star-Chart onto Echo-7’s scope and matches the repeating 40-second distress vector.' },
+            'panel-3': { holder: 'Orbital Hangar Bay', conditionTag: 'Damaged', eventType: 'altered', notes: 'Dropped onto the hangar gantry during the standoff with Kael, splitting its outer bezel while keeping the core vector intact.' },
+            'panel-4': { holder: 'Mara Vance', conditionTag: 'Damaged', eventType: 'used', notes: 'Paired with the Encrypted Blackbox at Echo-7 to lock the final broadcast trajectory.' }
+          }
+        }
+      ],
+      snapToGrid: false,
+      showRuler: true
+    };
+
+    /* =========================================================================
+       4. APPLICATION STATE
+       ========================================================================= */
+    let project = createDemoProject();
+    let isPlayMode = false;
+    let selectedSceneIndex = 0;
+    let quickImages = [];
+    let stagedStoryArc = null;
+    let storyArcNotesExpanded = true;
+    let activeCodexTab = 'characters';
+
+    let playerState = {
+      sceneIndex: 0,
+      historyStack: [],
+      dialogueLog: [],
+      isTyping: false,
+      typeTimer: null,
+      fullText: '',
+      charIndex: 0,
+      autoPlay: false,
+      autoTimer: null,
+      uiHidden: false,
+      muted: false,
+      ended: false
+    };
+
+    /* =========================================================================
+       5. WEB AUDIO API SYNTH (Type Blip, Choice Click, Scene Transition Chime)
+       ========================================================================= */
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playSynthBlip(freq = 500, duration = 0.025, vol = 0.025, type = 'sine') {
+      if (playerState.muted) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq + (Math.random() * 44 - 22), ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function playUiClick() {
+      playSynthBlip(720, 0.045, 0.045, 'triangle');
+    }
+
+    function playSceneChime() {
+      if (playerState.muted) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 659.25].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.06);
+          gain.gain.setValueAtTime(0.03, now + i * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.06 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.06);
+          osc.stop(now + i * 0.06 + 0.3);
+        });
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+       6. UTILITIES (IDs, Toast, Modal, Escaping)
+       ========================================================================= */
+    function uid(prefix = 'id') {
+      return prefix + '_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const SPEAKER_PALETTE = ['#06b6d4', '#6366f1', '#f59e0b', '#f43f5e', '#10b981', '#8b5cf6', '#ec4899'];
+    function colorForSpeaker(name) {
+      if (!name) return '#6366f1';
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      return SPEAKER_PALETTE[Math.abs(hash) % SPEAKER_PALETTE.length];
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-studio-panel/95 border-cyan-500/40 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-100'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-xl backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function openModal(title, body, actions) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').textContent = body;
+      const actEl = document.getElementById('modal-actions');
+      actEl.innerHTML = '';
+      actions.forEach(act => {
+        const btn = document.createElement('button');
+        btn.textContent = act.label;
+        btn.className = act.className || 'px-4 py-2 rounded-xl text-xs font-semibold bg-studio-surface hover:bg-studio-hover text-slate-200 transition';
+        btn.onclick = () => { closeModal(); if (act.onClick) act.onClick(); };
+        actEl.appendChild(btn);
+      });
+      document.getElementById('studio-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('studio-modal').classList.add('hidden');
+    }
+
+    function openNewProjectModal() {
+      openModal(
+        'New or Reset Project',
+        'Start from a blank canvas, import a StoryArc timeline, or reload the Station Nine demo project.',
+        [
+          { label: 'Cancel', className: 'px-3.5 py-2 rounded-xl text-xs font-medium bg-studio-surface hover:bg-studio-hover text-slate-300 transition' },
+          {
+            label: 'Reload Demo',
+            className: 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition',
+            onClick: () => {
+              project = createDemoProject();
+              selectedSceneIndex = 0;
+              syncProjectTitleInput();
+              renderEditor();
+              showToast('Reloaded "Station Nine" demo project', 'info');
+            }
+          },
+          {
+            label: 'Blank Project',
+            className: 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition',
+            onClick: () => {
+              project = {
+                title: 'Untitled Visual Novel',
+                assets: [],
+                codex: { characters: [], locations: [], objects: [] },
+                scenes: [{
+                  id: uid('scene'),
+                  title: 'Opening Scene',
+                  actBadge: '',
+                  background: '',
+                  sprite: '',
+                  spritePosition: 'center',
+                  sprite2: '',
+                  sprite2Position: 'right',
+                  speaker: '',
+                  speakerColor: '#6366f1',
+                  text: 'A new story begins...',
+                  transition: 'fade',
+                  choices: [],
+                  storyArcMeta: null
+                }]
+              };
+              selectedSceneIndex = 0;
+              syncProjectTitleInput();
+              renderEditor();
+              showToast('Created blank visual novel project', 'success');
+            }
+          }
+        ]
+      );
+    }
+
+    function syncProjectTitleInput() {
+      document.getElementById('project-title-input').value = project.title || 'Untitled';
+    }
+
+    document.getElementById('project-title-input').addEventListener('input', (e) => {
+      project.title = e.target.value;
+    });
+
+    /* =========================================================================
+       7. QUICK IMPORT MODAL (StoryArc JSON + Text & Images)
+       ========================================================================= */
+    function openImportModal(tab = 'storyarc') {
+      document.getElementById('import-modal').classList.remove('hidden');
+      switchImportTab(tab);
+      renderQuickImageList();
+    }
+
+    function closeImportModal() {
+      document.getElementById('import-modal').classList.add('hidden');
+    }
+
+    function switchImportTab(tab) {
+      const btnSA = document.getElementById('import-tab-storyarc');
+      const btnTxt = document.getElementById('import-tab-text');
+      const paneSA = document.getElementById('import-pane-storyarc');
+      const paneTxt = document.getElementById('import-pane-text');
+
+      if (tab === 'storyarc') {
+        paneSA.classList.remove('hidden');
+        paneTxt.classList.add('hidden');
+        btnSA.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 transition';
+        btnTxt.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white border border-transparent transition';
+      } else {
+        paneSA.classList.add('hidden');
+        paneTxt.classList.remove('hidden');
+        btnTxt.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 transition';
+        btnSA.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white border border-transparent transition';
+      }
+    }
+
+    function togglePasteStoryArc() {
+      const wrap = document.getElementById('paste-sa-wrap');
+      const chev = document.getElementById('paste-sa-chevron');
+      wrap.classList.toggle('hidden');
+      chev.classList.toggle('rotate-180');
+    }
+
+    // StoryArc Dropzone Drag & Drop
+    const saDropzone = document.getElementById('storyarc-dropzone');
+    ['dragenter', 'dragover'].forEach(ev => {
+      saDropzone.addEventListener(ev, e => { e.preventDefault(); saDropzone.classList.add('drag-over'); });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      saDropzone.addEventListener(ev, e => { e.preventDefault(); saDropzone.classList.remove('drag-over'); });
+    });
+    saDropzone.addEventListener('drop', e => {
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleStoryArcFileUpload(file);
+    });
+
+    function handleStoryArcFileUpload(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          stageStoryArcData(data, file.name);
+        } catch (err) {
+          showToast('Invalid JSON file. Could not parse StoryArc data.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      document.getElementById('storyarc-file-input').value = '';
+    }
+
+    function parseStoryArcFromTextarea() {
+      const raw = document.getElementById('storyarc-paste-input').value.trim();
+      if (!raw) {
+        showToast('Paste StoryArc JSON text first.', 'error');
+        return;
+      }
+      try {
+        const data = JSON.parse(raw);
+        stageStoryArcData(data, 'Pasted StoryArc JSON');
+      } catch (err) {
+        showToast('JSON syntax error — please check your pasted text.', 'error');
+      }
+    }
+
+    function loadSampleStoryArc() {
+      const clone = JSON.parse(JSON.stringify(SAMPLE_STORYARC_ECHO7));
+      stageStoryArcData(clone, 'Sample: Relay Station Echo-7');
+      showToast('Loaded Sample StoryArc (Echo-7) — ready to build!', 'success');
+    }
+
+    function stageStoryArcData(data, sourceLabel = 'StoryArc JSON') {
+      if (!data || !Array.isArray(data.panels)) {
+        showToast('This JSON does not appear to be a StoryArc timeline (missing "panels" array).', 'error');
+        return;
+      }
+
+      stagedStoryArc = data;
+      const panels = Array.isArray(data.panels) ? data.panels : [];
+      const links = Array.isArray(data.links) ? data.links : [];
+      const characters = Array.isArray(data.characters) ? data.characters : [];
+      const locations = Array.isArray(data.locations) ? data.locations : [];
+      const objects = Array.isArray(data.objects) ? data.objects : [];
+
+      const directCount = links.filter(l => (l.type || 'direct') === 'direct').length;
+      const indirectCount = links.filter(l => l.type === 'indirect').length;
+
+      document.getElementById('sa-status-badge').textContent = sourceLabel;
+      document.getElementById('sa-status-badge').className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium truncate max-w-[190px]';
+
+      document.getElementById('sa-count-panels').textContent = panels.length;
+      document.getElementById('sa-count-links').textContent = links.length;
+      document.getElementById('sa-count-links-sub').textContent = `${directCount}D / ${indirectCount}I`;
+      document.getElementById('sa-count-chars').textContent = characters.length;
+      document.getElementById('sa-count-locs').textContent = locations.length;
+      document.getElementById('sa-count-objs').textContent = objects.length;
+
+      const listEl = document.getElementById('sa-panel-preview-list');
+      listEl.innerHTML = '';
+      if (!panels.length) {
+        listEl.innerHTML = '<p class="italic text-rose-400">No panels found in this file.</p>';
+        document.getElementById('btn-build-storyarc').disabled = true;
+        return;
+      }
+
+      panels.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-studio-panel border border-white/5';
+        const accentHex = resolveColorHex(p.accent, '#06b6d4');
+        row.innerHTML = `
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${accentHex}"></span>
+          <span class="font-mono text-[10px] text-slate-500">#${idx + 1}</span>
+          <span class="text-[11px] font-semibold text-white truncate">${escapeHtml(p.title || 'Untitled Panel')}</span>
+          ${p.act ? `<span class="ml-auto text-[10px] text-cyan-300 shrink-0">${escapeHtml(p.act)}</span>` : ''}
+        `;
+        listEl.appendChild(row);
+      });
+
+      document.getElementById('btn-build-storyarc').disabled = false;
+    }
+
+    /**
+     * Converts staged StoryArc JSON into a full Novella Studio project
+     * according to the user's selected expansion, link, and visual options.
+     */
+    function buildStoryboardFromStoryArc() {
+      if (!stagedStoryArc || !Array.isArray(stagedStoryArc.panels) || !stagedStoryArc.panels.length) {
+        showToast('Load a valid StoryArc JSON first.', 'error');
+        return;
+      }
+
+      const sa = stagedStoryArc;
+      const panels = Array.isArray(sa.panels) ? sa.panels : [];
+      const links = Array.isArray(sa.links) ? sa.links : [];
+      const characters = Array.isArray(sa.characters) ? sa.characters : [];
+      const locations = Array.isArray(sa.locations) ? sa.locations : [];
+      const objects = Array.isArray(sa.objects) ? sa.objects : [];
+
+      const expansionMode = document.querySelector('input[name="sa-expansion"]:checked')?.value || 'compact';
+      const optDirectLinks = document.getElementById('sa-opt-direct-links').checked;
+      const optIndirectLinks = document.getElementById('sa-opt-indirect-links').checked;
+      const optImportImages = document.getElementById('sa-opt-import-images').checked;
+      const optGenSprites = document.getElementById('sa-opt-gen-sprites').checked;
+
+      // Lookup maps
+      const charMap = Object.fromEntries(characters.map(c => [c.id, c]));
+      const locMap = Object.fromEntries(locations.map(l => [l.id, l]));
+      const objMap = Object.fromEntries(objects.map(o => [o.id, o]));
+
+      const newAssets = [];
+      const addedUrls = new Set();
+      function registerAsset(name, dataUrl) {
+        if (!dataUrl || addedUrls.has(dataUrl)) return;
+        addedUrls.add(dataUrl);
+        newAssets.push({ id: uid('asset'), name, dataUrl });
+      }
+
+      // 1. Prepare Character Sprites (use avatar if present, or auto-generate stylized SVG)
+      const charSpriteMap = {};
+      characters.forEach(c => {
+        if (c.avatar && c.avatar.trim()) {
+          charSpriteMap[c.id] = c.avatar.trim();
+          registerAsset(`${c.name} (Avatar)`, c.avatar.trim());
+        } else if (optGenSprites) {
+          const svgUrl = generateStylizedCharacterSprite(c);
+          charSpriteMap[c.id] = svgUrl;
+          registerAsset(`${c.name} (Sprite)`, svgUrl);
+        }
+      });
+
+      // 2. Import Panel Images into Asset Library
+      if (optImportImages) {
+        panels.forEach((p, idx) => {
+          if (p.image && p.image.trim()) {
+            registerAsset(p.title || `Panel ${idx + 1} BG`, p.image.trim());
+          }
+        });
+      }
+
+      // 3. Build Scenes & track first/last scene per panel for link wiring
+      const newScenes = [];
+      const panelFirstSceneId = {};
+      const panelLastSceneRef = {};
+
+      panels.forEach((panel, pIdx) => {
+        const bgUrl = (optImportImages && panel.image) ? panel.image : '';
+        const panelCharIds = Array.isArray(panel.characterIds) ? panel.characterIds : [];
+        const panelLocIds = Array.isArray(panel.locationIds) ? panel.locationIds : [];
+        const panelObjIds = Array.isArray(panel.objectIds) ? panel.objectIds : [];
+
+        // Gather StoryArc metadata for the Inspector's Outline Notes card
+        const locNotes = panelLocIds.map(lid => {
+          const loc = locMap[lid];
+          if (!loc) return null;
+          const beat = loc.locationBeats && loc.locationBeats[panel.id] ? loc.locationBeats[panel.id] : null;
+          return {
+            id: loc.id,
+            name: loc.name,
+            regionType: loc.regionType || '',
+            color: resolveColorHex(loc.color, '#10b981'),
+            statusTag: beat?.statusTag || '',
+            notes: beat?.notes || loc.baseDescription || ''
+          };
+        }).filter(Boolean);
+
+        const objNotes = panelObjIds.map(oid => {
+          const obj = objMap[oid];
+          if (!obj) return null;
+          const beat = obj.objectBeats && obj.objectBeats[panel.id] ? obj.objectBeats[panel.id] : null;
+          return {
+            id: obj.id,
+            name: obj.name,
+            category: obj.category || '',
+            color: resolveColorHex(obj.color, '#f59e0b'),
+            holder: beat?.holder || '',
+            conditionTag: beat?.conditionTag || '',
+            notes: beat?.notes || obj.baseLore || ''
+          };
+        }).filter(Boolean);
+
+        // Character beats for this panel (check characters referenced in panel OR having bioBeats[panel.id])
+        const charBeatIds = new Set(panelCharIds);
+        characters.forEach(c => {
+          if (c.bioBeats && c.bioBeats[panel.id]) charBeatIds.add(c.id);
+        });
+
+        const charNotes = Array.from(charBeatIds).map(cid => {
+          const ch = charMap[cid];
+          if (!ch) return null;
+          const beat = ch.bioBeats && ch.bioBeats[panel.id] ? ch.bioBeats[panel.id] : null;
+          return {
+            id: ch.id,
+            name: ch.name,
+            role: ch.role || '',
+            color: resolveColorHex(ch.color, '#06b6d4'),
+            sprite: charSpriteMap[ch.id] || '',
+            stateTag: beat?.stateTag || '',
+            deltaType: beat?.deltaType || '',
+            update: beat?.update || ''
+          };
+        }).filter(Boolean);
+
+        const primaryLocName = locNotes[0]?.name || '';
+        const actBadgeParts = [panel.act, primaryLocName].filter(Boolean);
+        const actBadge = actBadgeParts.join(' • ');
+
+        const storyArcMeta = {
+          panelId: panel.id,
+          act: panel.act || '',
+          panelTitle: panel.title || `Panel ${pIdx + 1}`,
+          panelSummary: panel.text || '',
+          accent: resolveColorHex(panel.accent, '#06b6d4'),
+          locations: locNotes,
+          objects: objNotes,
+          characterBeats: charNotes
+        };
+
+        // Determine primary & secondary sprites for the panel
+        const firstCharId = panelCharIds[0] || (charNotes[0] && charNotes[0].id);
+        const secondCharId = panelCharIds[1] || '';
+        const primarySprite = firstCharId ? (charSpriteMap[firstCharId] || '') : '';
+        const secondarySprite = secondCharId ? (charSpriteMap[secondCharId] || '') : '';
+
+        if (expansionMode === 'compact') {
+          const scene = {
+            id: uid('scene'),
+            title: panel.title || `Panel ${pIdx + 1}`,
+            actBadge,
+            background: bgUrl,
+            sprite: primarySprite,
+            spritePosition: secondarySprite ? 'left' : 'center',
+            sprite2: secondarySprite,
+            sprite2Position: 'right',
+            speaker: '',
+            speakerColor: resolveColorHex(panel.accent, '#06b6d4'),
+            text: panel.text || 'Scene outline...',
+            transition: pIdx === 0 ? 'kenburns' : 'fade',
+            choices: [],
+            storyArcMeta
+          };
+          newScenes.push(scene);
+          panelFirstSceneId[panel.id] = scene.id;
+          panelLastSceneRef[panel.id] = scene;
+        } else {
+          // Detailed Draft: 1 establishing narration scene + 1 scene per character with bioBeats[panel.id]
+          const introScene = {
+            id: uid('scene'),
+            title: `${panel.title || `Panel ${pIdx + 1}`} (Establishing)`,
+            actBadge,
+            background: bgUrl,
+            sprite: '',
+            spritePosition: 'center',
+            sprite2: '',
+            sprite2Position: 'right',
+            speaker: '',
+            speakerColor: resolveColorHex(panel.accent, '#06b6d4'),
+            text: panel.text || 'Establishing scene...',
+            transition: pIdx === 0 ? 'kenburns' : 'fade',
+            choices: [],
+            storyArcMeta
+          };
+          newScenes.push(introScene);
+          panelFirstSceneId[panel.id] = introScene.id;
+          let lastScene = introScene;
+
+          const activeBeats = charNotes.filter(cb => cb.update && cb.update.trim());
+          activeBeats.forEach((cb, bIdx) => {
+            const beatScene = {
+              id: uid('scene'),
+              title: `${panel.title || `Panel ${pIdx + 1}`} — ${cb.name}`,
+              actBadge,
+              background: bgUrl,
+              sprite: cb.sprite || '',
+              spritePosition: bIdx % 2 === 0 ? 'left' : 'right',
+              sprite2: '',
+              sprite2Position: 'right',
+              speaker: cb.stateTag ? `${cb.name} (${cb.stateTag})` : cb.name,
+              speakerColor: cb.color,
+              text: cb.update,
+              transition: 'none',
+              choices: [],
+              storyArcMeta
+            };
+            newScenes.push(beatScene);
+            lastScene = beatScene;
+          });
+
+          panelLastSceneRef[panel.id] = lastScene;
+        }
+      });
+
+      // 4. Wire StoryArc Links into Branching Choices
+      links.forEach(link => {
+        const linkType = link.type || 'direct';
+        if (linkType === 'direct' && !optDirectLinks) return;
+        if (linkType === 'indirect' && !optIndirectLinks) return;
+
+        const sourceScene = panelLastSceneRef[link.from];
+        const targetSceneId = panelFirstSceneId[link.to];
+        if (!sourceScene || !targetSceneId) return;
+
+        const targetPanel = panels.find(p => p.id === link.to);
+        const fallbackLabel = targetPanel ? `Go to ${targetPanel.title}` : 'Continue';
+        const rawLabel = (link.label && link.label.trim()) ? link.label.trim() : fallbackLabel;
+        const label = linkType === 'indirect' ? `✦ ${rawLabel}` : rawLabel;
+
+        sourceScene.choices.push({ text: label, targetSceneId });
+      });
+
+      // 5. Infer Project Title from first location or panel
+      const inferredTitle =
+        sa.title ||
+        (locations[0] && locations[0].name) ||
+        (panels[0] && panels[0].title) ||
+        'StoryArc Visual Novel';
+
+      // 6. Populate Codex with Characters, Locations, Objects
+      const codex = {
+        characters: characters.map(c => ({
+          ...c,
+          resolvedColor: resolveColorHex(c.color, '#06b6d4'),
+          resolvedAvatar: charSpriteMap[c.id] || c.avatar || ''
+        })),
+        locations: locations.map(l => ({
+          ...l,
+          resolvedColor: resolveColorHex(l.color, '#10b981')
+        })),
+        objects: objects.map(o => ({
+          ...o,
+          resolvedColor: resolveColorHex(o.color, '#f59e0b')
+        })),
+        panelTitleMap: Object.fromEntries(panels.map(p => [p.id, p.title || p.id]))
+      };
+
+      // Commit to project state
+      project = {
+        title: inferredTitle,
+        assets: newAssets,
+        codex,
+        scenes: newScenes
+      };
+      selectedSceneIndex = 0;
+      syncProjectTitleInput();
+      renderEditor();
+      closeImportModal();
+      showToast(`Imported StoryArc outline: ${newScenes.length} scenes & ${characters.length + locations.length + objects.length} Codex entries!`, 'success');
+    }
+
+    /* =========================================================================
+       8. TEXT & IMAGES QUICK IMPORT TAB
+       ========================================================================= */
+    const quickDropzone = document.getElementById('quick-dropzone');
+    ['dragenter', 'dragover'].forEach(ev => {
+      quickDropzone.addEventListener(ev, e => { e.preventDefault(); quickDropzone.classList.add('drag-over'); });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      quickDropzone.addEventListener(ev, e => { e.preventDefault(); quickDropzone.classList.remove('drag-over'); });
+    });
+    quickDropzone.addEventListener('drop', e => {
+      if (e.dataTransfer.files && e.dataTransfer.files.length) handleQuickImageUpload(e.dataTransfer.files);
+    });
+
+    async function handleQuickImageUpload(fileList) {
+      const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+      if (!files.length) return;
+      for (const file of files) {
+        const dataUrl = await readFileAsDataURL(file);
+        quickImages.push({ id: uid('qimg'), name: file.name.replace(/\.[^/.]+$/, ''), dataUrl });
+      }
+      renderQuickImageList();
+      showToast(`Added ${files.length} image${files.length > 1 ? 's' : ''}`, 'success');
+    }
+
+    function importAssetsToQuick() {
+      if (!project.assets.length) {
+        showToast('No images in the Asset Library yet.', 'info');
+        return;
+      }
+      project.assets.forEach(a => {
+        if (!quickImages.some(q => q.dataUrl === a.dataUrl)) {
+          quickImages.push({ id: uid('qimg'), name: a.name, dataUrl: a.dataUrl });
+        }
+      });
+      renderQuickImageList();
+    }
+
+    function clearQuickImages() {
+      quickImages = [];
+      renderQuickImageList();
+    }
+
+    let dragQuickIdx = null;
+    function renderQuickImageList() {
+      const list = document.getElementById('quick-image-list');
+      document.getElementById('quick-img-count').textContent = `${quickImages.length} image${quickImages.length === 1 ? '' : 's'}`;
+      if (!quickImages.length) {
+        list.innerHTML = `<div class="text-center py-4 text-[11px] text-slate-500">No images queued yet.</div>`;
+        return;
+      }
+      list.innerHTML = '';
+      quickImages.forEach((img, idx) => {
+        const row = document.createElement('div');
+        row.draggable = true;
+        row.className = 'flex items-center gap-2 p-1.5 rounded-lg bg-studio-panel border border-white/10 cursor-grab';
+        row.addEventListener('dragstart', () => { dragQuickIdx = idx; });
+        row.addEventListener('dragover', e => e.preventDefault());
+        row.addEventListener('drop', e => {
+          e.preventDefault();
+          if (dragQuickIdx === null || dragQuickIdx === idx) return;
+          const [moved] = quickImages.splice(dragQuickIdx, 1);
+          quickImages.splice(idx, 0, moved);
+          dragQuickIdx = null;
+          renderQuickImageList();
+        });
+        row.innerHTML = `
+          <span class="text-[10px] font-mono text-slate-500 w-4 text-center">${idx + 1}</span>
+          <img src="${img.dataUrl}" alt="" class="w-12 h-8 rounded object-cover bg-black shrink-0" />
+          <span class="text-[11px] text-slate-200 truncate flex-1">${escapeHtml(img.name)}</span>
+          <button onclick="removeQuickImage(${idx})" class="p-1 text-slate-400 hover:text-rose-400 text-xs">✕</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function removeQuickImage(idx) {
+      quickImages.splice(idx, 1);
+      renderQuickImageList();
+    }
+
+    function loadQuickSample() {
+      document.getElementById('quick-narrative-input').value =
+`Midnight settles over the lantern-lit rooftops of Old Harbor.
+
+Kael: The compass needle hasn't stopped spinning since we crossed the bridge.
+
+Lyra: That means the vault is close. Stay quiet—the watchtowers are sweeping the canal.
+[Choice: Slip through the sunken archway -> 4]
+[Choice: Climb the clocktower for a vantage point -> 5]
+
+You duck beneath the mossy stones as the harbor bell tolls once in the fog.
+
+From the belfry, the entire city glows like a circuit board of amber and silver.`;
+      if (!quickImages.length && project.assets.length) importAssetsToQuick();
+    }
+
+    function buildVisualNovelFromQuick() {
+      const rawText = document.getElementById('quick-narrative-input').value.trim();
+      if (!rawText) {
+        showToast('Please enter a narrative script first.', 'error');
+        return;
+      }
+      const mappingMode = document.getElementById('quick-mapping-mode').value;
+      const defaultTransition = document.getElementById('quick-default-transition').value;
+      const blocks = rawText.split(/\n\s*\n+/).map(b => b.trim()).filter(Boolean);
+      if (!blocks.length) return;
+
+      quickImages.forEach(img => {
+        if (!project.assets.some(a => a.dataUrl === img.dataUrl)) {
+          project.assets.push({ id: uid('asset'), name: img.name, dataUrl: img.dataUrl });
+        }
+      });
+
+      const sceneIds = blocks.map(() => uid('scene'));
+      project.scenes = blocks.map((block, idx) => {
+        const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+        const choices = [];
+        const textLines = [];
+        const choiceRegex = /^\[Choice:\s*(.+?)\s*->\s*(\d+)\s*\]$/i;
+
+        lines.forEach(line => {
+          const match = line.match(choiceRegex);
+          if (match) {
+            const targetNum = Math.max(0, Math.min(blocks.length - 1, parseInt(match[2], 10) - 1));
+            choices.push({ text: match[1].trim(), targetSceneId: sceneIds[targetNum] });
+          } else {
+            textLines.push(line);
+          }
+        });
+
+        let speaker = '';
+        let dialogue = textLines.join('\n');
+        if (textLines.length) {
+          const sm = textLines[0].match(/^([A-Za-z0-9 _.-]{1,28}):\s+(.+)$/);
+          if (sm) {
+            speaker = sm[1].trim();
+            textLines[0] = sm[2].trim();
+            dialogue = textLines.join('\n');
+          }
+        }
+
+        let bgUrl = '';
+        if (quickImages.length) {
+          bgUrl = mappingMode === 'even'
+            ? quickImages[Math.min(quickImages.length - 1, Math.floor((idx * quickImages.length) / blocks.length))].dataUrl
+            : quickImages[idx % quickImages.length].dataUrl;
+        }
+
+        return {
+          id: sceneIds[idx],
+          title: speaker ? `${speaker} — Beat ${idx + 1}` : `Scene ${idx + 1}`,
+          actBadge: '',
+          background: bgUrl,
+          sprite: '',
+          spritePosition: 'center',
+          sprite2: '',
+          sprite2Position: 'right',
+          speaker,
+          speakerColor: colorForSpeaker(speaker),
+          text: dialogue || '...',
+          transition: defaultTransition,
+          choices,
+          storyArcMeta: null
+        };
+      });
+
+      selectedSceneIndex = 0;
+      renderEditor();
+      closeImportModal();
+      showToast(`Built ${project.scenes.length} scenes from script!`, 'success');
+    }
+
+    /* =========================================================================
+       9. CODEX MODAL (StoryArc Characters, Locations, Objects)
+       ========================================================================= */
+    function openCodexModal() {
+      document.getElementById('codex-modal').classList.remove('hidden');
+      renderCodexContent();
+    }
+
+    function closeCodexModal() {
+      document.getElementById('codex-modal').classList.add('hidden');
+    }
+
+    function switchCodexTab(tab) {
+      activeCodexTab = tab;
+      ['characters', 'locations', 'objects'].forEach(t => {
+        const btn = document.getElementById('codex-tab-' + t);
+        if (t === tab) {
+          btn.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition';
+        } else {
+          btn.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        }
+      });
+      renderCodexContent();
+    }
+
+    function updateCodexBadge() {
+      const c = project.codex || { characters: [], locations: [], objects: [] };
+      const total = (c.characters?.length || 0) + (c.locations?.length || 0) + (c.objects?.length || 0);
+      const pill = document.getElementById('codex-count-pill');
+      if (total > 0) {
+        pill.textContent = total;
+        pill.classList.remove('hidden');
+      } else {
+        pill.classList.add('hidden');
+      }
+    }
+
+    function renderCodexContent() {
+      const container = document.getElementById('codex-content');
+      const codex = project.codex || { characters: [], locations: [], objects: [], panelTitleMap: {} };
+      const items = codex[activeCodexTab] || [];
+      const pMap = codex.panelTitleMap || {};
+
+      if (!items.length) {
+        container.innerHTML = `
+          <div class="text-center py-14 space-y-3">
+            <p class="text-sm font-semibold text-slate-300">No ${activeCodexTab} in the Codex yet.</p>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">Import a StoryArc timeline JSON via Quick Import to populate Characters, Locations, and Objects with their bios and scene beats.</p>
+            <button onclick="closeCodexModal(); openImportModal('storyarc')" class="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition">
+              Open StoryArc Importer
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      items.forEach(item => {
+        const hex = item.resolvedColor || resolveColorHex(item.color, '#6366f1');
+        const subtitle = item.role || item.regionType || item.category || '';
+        const desc = item.baseBio || item.baseDescription || item.baseLore || '';
+        const beatsObj = item.bioBeats || item.locationBeats || item.objectBeats || {};
+        const beatEntries = Object.entries(beatsObj);
+
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-white/10 bg-studio-bg/70 p-4 space-y-3';
+
+        const avatarHtml = item.resolvedAvatar
+          ? `<img src="${item.resolvedAvatar}" alt="" class="w-12 h-12 rounded-xl object-contain bg-studio-panel border border-white/10 shrink-0" />`
+          : `<div class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm text-white shrink-0" style="background:${hex}33; border:1px solid ${hex}66; color:${hex}">${escapeHtml((item.name || '?')[0])}</div>`;
+
+        let beatsHtml = '';
+        if (beatEntries.length) {
+          beatsHtml = `<div class="pt-2 border-t border-white/5 space-y-1.5">` + beatEntries.map(([pid, b]) => {
+            const pLabel = pMap[pid] || pid;
+            const tag = b.stateTag || b.statusTag || b.conditionTag || '';
+            const extra = b.holder ? `Holder: ${b.holder}` : '';
+            const noteText = b.update || b.notes || '';
+            return `
+              <div class="p-2.5 rounded-xl bg-studio-panel/90 border border-white/5 text-xs space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold text-slate-200">${escapeHtml(pLabel)}</span>
+                  ${tag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background:${hex}22; color:${hex}">${escapeHtml(tag)}</span>` : ''}
+                  ${extra ? `<span class="text-[10px] text-amber-300">${escapeHtml(extra)}</span>` : ''}
+                </div>
+                <p class="text-slate-400 leading-relaxed">${escapeHtml(noteText)}</p>
+              </div>
+            `;
+          }).join('') + `</div>`;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-start gap-3">
+            ${avatarHtml}
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm font-bold text-white">${escapeHtml(item.name)}</h3>
+                ${subtitle ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/5 text-slate-300">${escapeHtml(subtitle)}</span>` : ''}
+              </div>
+              <p class="text-xs text-slate-300 mt-1 leading-relaxed">${escapeHtml(desc)}</p>
+            </div>
+          </div>
+          ${beatsHtml}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    /* =========================================================================
+       10. STORYBOARD EDITOR RENDERING & INTERACTIONS
+       ========================================================================= */
+    function switchLeftTab(tab) {
+      const btnScenes = document.getElementById('left-tab-scenes');
+      const btnAssets = document.getElementById('left-tab-assets');
+      const paneScenes = document.getElementById('left-pane-scenes');
+      const paneAssets = document.getElementById('left-pane-assets');
+
+      if (tab === 'scenes') {
+        paneScenes.classList.remove('hidden');
+        paneAssets.classList.add('hidden');
+        btnScenes.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 transition';
+        btnAssets.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition';
+      } else {
+        paneScenes.classList.add('hidden');
+        paneAssets.classList.remove('hidden');
+        btnAssets.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 transition';
+        btnScenes.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition';
+      }
+    }
+
+    function setMobileEditorTab(tab) {
+      const left = document.getElementById('editor-left');
+      const center = document.getElementById('editor-center');
+      const right = document.getElementById('editor-right');
+      [left, center, right].forEach(el => el.classList.add('hidden'));
+      if (tab === 'scenes') left.classList.remove('hidden');
+      if (tab === 'stage') { center.classList.remove('hidden'); center.classList.add('flex'); }
+      if (tab === 'inspector') { right.classList.remove('hidden'); right.classList.add('flex'); }
+
+      ['scenes', 'stage', 'inspector'].forEach(t => {
+        const b = document.getElementById('mob-tab-' + t);
+        b.className = t === tab
+          ? 'flex-1 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white'
+          : 'flex-1 py-1.5 rounded-lg text-xs font-medium text-slate-400';
+      });
+    }
+
+    function renderEditor() {
+      if (!project.scenes.length) addNewScene(true);
+      if (selectedSceneIndex >= project.scenes.length) selectedSceneIndex = project.scenes.length - 1;
+      if (selectedSceneIndex < 0) selectedSceneIndex = 0;
+
+      updateCodexBadge();
+      renderSceneList();
+      renderAssetLibrary();
+      renderStagePreview();
+      renderInspector();
+    }
+
+    let dragSceneIdx = null;
+    function renderSceneList() {
+      const container = document.getElementById('scene-list-container');
+      document.getElementById('scene-count-badge').textContent = project.scenes.length;
+      container.innerHTML = '';
+
+      project.scenes.forEach((scene, idx) => {
+        const isSelected = idx === selectedSceneIndex;
+        const card = document.createElement('div');
+        card.draggable = true;
+        card.onclick = () => selectScene(idx);
+        card.className = `group relative rounded-xl p-2 border cursor-pointer transition ${
+          isSelected
+            ? 'bg-indigo-600/15 border-indigo-500/60 shadow-md shadow-indigo-950/30'
+            : 'bg-studio-bg/70 border-white/5 hover:border-white/20 hover:bg-studio-surface/60'
+        }`;
+
+        card.addEventListener('dragstart', () => { dragSceneIdx = idx; card.classList.add('opacity-40'); });
+        card.addEventListener('dragend', () => { card.classList.remove('opacity-40'); });
+        card.addEventListener('dragover', e => e.preventDefault());
+        card.addEventListener('drop', e => {
+          e.preventDefault();
+          if (dragSceneIdx === null || dragSceneIdx === idx) return;
+          const [moved] = project.scenes.splice(dragSceneIdx, 1);
+          project.scenes.splice(idx, 0, moved);
+          if (selectedSceneIndex === dragSceneIdx) selectedSceneIndex = idx;
+          dragSceneIdx = null;
+          renderEditor();
+        });
+
+        const thumbHtml = scene.background
+          ? `<img src="${scene.background}" alt="" class="w-16 h-10 rounded-lg object-cover bg-black border border-white/10 shrink-0" />`
+          : `<div class="w-16 h-10 rounded-lg bg-slate-900 border border-white/10 flex items-center justify-center text-[10px] text-slate-500 shrink-0">No BG</div>`;
+
+        const actShort = scene.actBadge ? scene.actBadge.split('•')[0].trim() : '';
+        const actPill = actShort
+          ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[9px] font-semibold truncate max-w-[85px]">${escapeHtml(actShort)}</span>`
+          : '';
+
+        const branchBadge = scene.choices && scene.choices.length
+          ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-semibold">${scene.choices.length}↗</span>`
+          : '';
+
+        card.innerHTML = `
+          <div class="flex gap-2.5 items-start">
+            ${thumbHtml}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-bold ${isSelected ? 'text-indigo-300' : 'text-slate-400'}">#${idx + 1}</span>
+                <div class="flex items-center gap-1 min-w-0">${actPill}${branchBadge}</div>
+              </div>
+              <p class="text-xs font-semibold text-white truncate">${escapeHtml(scene.title || scene.speaker || 'Narration')}</p>
+              <p class="text-[11px] text-slate-400 truncate">${escapeHtml(scene.speaker ? `${scene.speaker}: ${scene.text}` : (scene.text || 'Empty scene'))}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-1 mt-1.5 pt-1.5 border-t border-white/5 opacity-75 group-hover:opacity-100">
+            <button onclick="event.stopPropagation(); moveScene(${idx}, -1)" title="Move Up" class="px-1.5 py-0.5 rounded hover:bg-white/10 text-[10px] text-slate-400 hover:text-white">▲</button>
+            <button onclick="event.stopPropagation(); moveScene(${idx}, 1)" title="Move Down" class="px-1.5 py-0.5 rounded hover:bg-white/10 text-[10px] text-slate-400 hover:text-white">▼</button>
+            <button onclick="event.stopPropagation(); duplicateScene(${idx})" title="Duplicate" class="px-1.5 py-0.5 rounded hover:bg-white/10 text-[10px] text-slate-400 hover:text-white">Copy</button>
+            <button onclick="event.stopPropagation(); deleteScene(${idx})" title="Delete" class="px-1.5 py-0.5 rounded hover:bg-rose-500/20 text-[10px] text-slate-400 hover:text-rose-400">Del</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderAssetLibrary() {
+      const grid = document.getElementById('asset-library-grid');
+      document.getElementById('asset-count-badge').textContent = project.assets.length;
+      grid.innerHTML = '';
+
+      if (!project.assets.length) {
+        grid.innerHTML = `<div class="col-span-2 text-center py-8 text-xs text-slate-500">No assets uploaded yet.</div>`;
+        return;
+      }
+
+      project.assets.forEach((asset, idx) => {
+        const item = document.createElement('div');
+        item.className = 'group relative rounded-xl overflow-hidden border border-white/10 bg-studio-bg flex flex-col';
+        item.innerHTML = `
+          <div class="relative aspect-video bg-black overflow-hidden">
+            <img src="${asset.dataUrl}" alt="${escapeHtml(asset.name)}" class="w-full h-full object-contain" />
+            <button onclick="deleteAsset(${idx})" title="Remove Asset" class="absolute top-1 right-1 w-5 h-5 rounded-md bg-black/75 text-slate-300 hover:text-rose-400 text-[10px] opacity-0 group-hover:opacity-100 transition">✕</button>
+          </div>
+          <div class="p-1.5 space-y-1">
+            <p class="text-[10px] text-slate-300 truncate">${escapeHtml(asset.name)}</p>
+            <div class="grid grid-cols-3 gap-1">
+              <button onclick="assignAssetToCurrent('background', '${asset.id}')" class="py-1 rounded bg-indigo-600/25 hover:bg-indigo-600/45 text-[9px] font-semibold text-indigo-200 transition">BG</button>
+              <button onclick="assignAssetToCurrent('sprite', '${asset.id}')" class="py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/40 text-[9px] font-semibold text-cyan-200 transition">Sp 1</button>
+              <button onclick="assignAssetToCurrent('sprite2', '${asset.id}')" class="py-1 rounded bg-amber-500/20 hover:bg-amber-500/40 text-[9px] font-semibold text-amber-200 transition">Sp 2</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(item);
+      });
+    }
+
+    async function uploadToAssetLibrary(fileList) {
+      const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+      if (!files.length) return;
+      for (const file of files) {
+        const dataUrl = await readFileAsDataURL(file);
+        project.assets.push({ id: uid('asset'), name: file.name.replace(/\.[^/.]+$/, ''), dataUrl });
+      }
+      renderAssetLibrary();
+      renderInspector();
+      showToast(`Uploaded ${files.length} asset${files.length > 1 ? 's' : ''}`, 'success');
+    }
+
+    function assignAssetToCurrent(field, assetId) {
+      const asset = project.assets.find(a => a.id === assetId);
+      if (!asset) return;
+      updateSceneField(field, asset.dataUrl);
+      renderInspector();
+      showToast(`Applied "${asset.name}"`, 'info');
+    }
+
+    function deleteAsset(idx) {
+      project.assets.splice(idx, 1);
+      renderAssetLibrary();
+      renderInspector();
+    }
+
+    function selectScene(idx) {
+      selectedSceneIndex = idx;
+      renderSceneList();
+      renderStagePreview();
+      renderInspector();
+    }
+
+    function selectPrevScene() { if (selectedSceneIndex > 0) selectScene(selectedSceneIndex - 1); }
+    function selectNextScene() { if (selectedSceneIndex < project.scenes.length - 1) selectScene(selectedSceneIndex + 1); }
+
+    function addNewScene(silent = false) {
+      const prev = project.scenes[selectedSceneIndex];
+      project.scenes.push({
+        id: uid('scene'),
+        title: `Scene ${project.scenes.length + 1}`,
+        actBadge: prev ? prev.actBadge : '',
+        background: prev ? prev.background : '',
+        sprite: '',
+        spritePosition: 'center',
+        sprite2: '',
+        sprite2Position: 'right',
+        speaker: '',
+        speakerColor: '#6366f1',
+        text: 'New scene dialogue...',
+        transition: 'fade',
+        choices: [],
+        storyArcMeta: null
+      });
+      selectedSceneIndex = project.scenes.length - 1;
+      if (!silent) { renderEditor(); showToast('Added new scene', 'info'); }
+    }
+
+    function duplicateScene(idx) {
+      const copy = JSON.parse(JSON.stringify(project.scenes[idx]));
+      copy.id = uid('scene');
+      project.scenes.splice(idx + 1, 0, copy);
+      selectedSceneIndex = idx + 1;
+      renderEditor();
+      showToast('Duplicated scene', 'info');
+    }
+
+    function deleteScene(idx) {
+      if (project.scenes.length <= 1) {
+        showToast('A visual novel needs at least one scene.', 'error');
+        return;
+      }
+      project.scenes.splice(idx, 1);
+      if (selectedSceneIndex >= project.scenes.length) selectedSceneIndex = project.scenes.length - 1;
+      renderEditor();
+    }
+
+    function moveScene(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= project.scenes.length) return;
+      [project.scenes[idx], project.scenes[target]] = [project.scenes[target], project.scenes[idx]];
+      if (selectedSceneIndex === idx) selectedSceneIndex = target;
+      else if (selectedSceneIndex === target) selectedSceneIndex = idx;
+      renderEditor();
+    }
+
+    function applySpriteLayer(wrapEl, imgEl, src, pos) {
+      wrapEl.classList.remove('justify-start', 'justify-center', 'justify-end');
+      if (pos === 'left') wrapEl.classList.add('justify-start');
+      else if (pos === 'right') wrapEl.classList.add('justify-end');
+      else wrapEl.classList.add('justify-center');
+
+      if (src) {
+        imgEl.src = src;
+        imgEl.classList.remove('hidden');
+      } else {
+        imgEl.classList.add('hidden');
+      }
+    }
+
+    function renderStagePreview() {
+      const scene = project.scenes[selectedSceneIndex];
+      if (!scene) return;
+
+      document.getElementById('stage-scene-label').textContent = `Scene ${selectedSceneIndex + 1}`;
+      document.getElementById('stage-scene-title').textContent = scene.title || '';
+      document.getElementById('stage-counter').textContent = `Scene ${selectedSceneIndex + 1} of ${project.scenes.length}`;
+
+      const transNames = { fade: 'Fade', slide: 'Slide', kenburns: 'Zoom / Ken Burns', none: 'Instant' };
+      document.getElementById('stage-transition-badge').textContent = transNames[scene.transition] || 'Fade';
+
+      // Background
+      const bgImg = document.getElementById('stage-bg-img');
+      if (scene.background) { bgImg.src = scene.background; bgImg.classList.remove('opacity-0'); }
+      else { bgImg.removeAttribute('src'); bgImg.classList.add('opacity-0'); }
+
+      // Act / Location Header Badge
+      const actEl = document.getElementById('stage-act-badge');
+      if (scene.actBadge && scene.actBadge.trim()) {
+        actEl.textContent = scene.actBadge;
+        actEl.classList.remove('hidden');
+      } else {
+        actEl.classList.add('hidden');
+      }
+
+      // Sprites 1 & 2
+      applySpriteLayer(document.getElementById('stage-sprite1-wrap'), document.getElementById('stage-sprite1-img'), scene.sprite, scene.spritePosition || 'center');
+      applySpriteLayer(document.getElementById('stage-sprite2-wrap'), document.getElementById('stage-sprite2-img'), scene.sprite2, scene.sprite2Position || 'right');
+
+      // Nameplate & Dialogue
+      const nameplate = document.getElementById('stage-nameplate');
+      if (scene.speaker && scene.speaker.trim()) {
+        nameplate.textContent = scene.speaker;
+        nameplate.style.backgroundColor = scene.speakerColor || '#6366f1';
+        nameplate.classList.remove('hidden');
+      } else {
+        nameplate.classList.add('hidden');
+      }
+      document.getElementById('stage-dialogue-text').textContent = scene.text || '';
+
+      // Choices Preview
+      const choicesEl = document.getElementById('stage-choices-preview');
+      choicesEl.innerHTML = '';
+      if (scene.choices && scene.choices.length) {
+        scene.choices.forEach(ch => {
+          const pill = document.createElement('div');
+          pill.className = 'px-4 py-1.5 rounded-xl bg-black/75 border border-cyan-400/45 text-xs font-medium text-cyan-100 shadow-lg backdrop-blur-md';
+          pill.textContent = ch.text || 'Untitled Choice';
+          choicesEl.appendChild(pill);
+        });
+      }
+    }
+
+    function toggleStoryArcNotes() {
+      storyArcNotesExpanded = !storyArcNotesExpanded;
+      document.getElementById('storyarc-notes-body').classList.toggle('hidden', !storyArcNotesExpanded);
+      document.getElementById('storyarc-notes-chevron').classList.toggle('rotate-180', !storyArcNotesExpanded);
+    }
+
+    function useBeatAsDialogue(beatIdx) {
+      const scene = project.scenes[selectedSceneIndex];
+      if (!scene || !scene.storyArcMeta || !scene.storyArcMeta.characterBeats) return;
+      const beat = scene.storyArcMeta.characterBeats[beatIdx];
+      if (!beat) return;
+
+      scene.speaker = beat.stateTag ? `${beat.name} (${beat.stateTag})` : beat.name;
+      scene.speakerColor = beat.color || '#06b6d4';
+      scene.text = beat.update || scene.text;
+      if (beat.sprite && !scene.sprite) {
+        scene.sprite = beat.sprite;
+      }
+      renderEditor();
+      showToast(`Inserted ${beat.name}'s beat as dialogue`, 'success');
+    }
+
+    function renderStoryArcNotesCard(scene) {
+      const card = document.getElementById('storyarc-notes-card');
+      const body = document.getElementById('storyarc-notes-body');
+      const meta = scene.storyArcMeta;
+
+      if (!meta) {
+        card.classList.add('hidden');
+        return;
+      }
+
+      card.classList.remove('hidden');
+      body.classList.toggle('hidden', !storyArcNotesExpanded);
+      document.getElementById('storyarc-notes-chevron').classList.toggle('rotate-180', !storyArcNotesExpanded);
+
+      let html = `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white">${escapeHtml(meta.panelTitle)}</span>
+            ${meta.act ? `<span class="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-semibold">${escapeHtml(meta.act)}</span>` : ''}
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(meta.panelSummary)}</p>
+        </div>
+      `;
+
+      // Location Beats
+      if (meta.locations && meta.locations.length) {
+        html += `<div class="pt-2 border-t border-cyan-500/15 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Location Status</div>`;
+        meta.locations.forEach(loc => {
+          html += `
+            <div class="p-2 rounded-lg bg-studio-bg/80 border border-white/5 space-y-0.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold text-slate-200">${escapeHtml(loc.name)}</span>
+                ${loc.statusTag ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">${escapeHtml(loc.statusTag)}</span>` : ''}
+              </div>
+              <p class="text-[11px] text-slate-400">${escapeHtml(loc.notes)}</p>
+            </div>`;
+        });
+        html += `</div>`;
+      }
+
+      // Object Beats
+      if (meta.objects && meta.objects.length) {
+        html += `<div class="pt-2 border-t border-cyan-500/15 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Key Objects</div>`;
+        meta.objects.forEach(obj => {
+          html += `
+            <div class="p-2 rounded-lg bg-studio-bg/80 border border-white/5 space-y-0.5">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <span class="font-semibold text-slate-200">${escapeHtml(obj.name)}</span>
+                <div class="flex items-center gap-1">
+                  ${obj.holder ? `<span class="text-[10px] text-slate-400">${escapeHtml(obj.holder)}</span>` : ''}
+                  ${obj.conditionTag ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">${escapeHtml(obj.conditionTag)}</span>` : ''}
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-400">${escapeHtml(obj.notes)}</p>
+            </div>`;
+        });
+        html += `</div>`;
+      }
+
+      // Character Beats with "Use Beat as Dialogue" button
+      if (meta.characterBeats && meta.characterBeats.length) {
+        html += `<div class="pt-2 border-t border-cyan-500/15 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Character Beats</div>`;
+        meta.characterBeats.forEach((cb, bIdx) => {
+          html += `
+            <div class="p-2 rounded-lg bg-studio-bg/80 border border-white/5 space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold" style="color:${cb.color}">${escapeHtml(cb.name)}</span>
+                ${cb.stateTag ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold" style="background:${cb.color}22; color:${cb.color}">${escapeHtml(cb.stateTag)}</span>` : ''}
+              </div>
+              ${cb.update ? `<p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(cb.update)}</p>` : ''}
+              ${cb.update ? `<button onclick="useBeatAsDialogue(${bIdx})" class="w-full py-1 rounded-md bg-indigo-600/25 hover:bg-indigo-600/45 border border-indigo-500/30 text-[10px] font-semibold text-indigo-200 transition">Use Beat as Dialogue</button>` : ''}
+            </div>`;
+        });
+        html += `</div>`;
+      }
+
+      body.innerHTML = html;
+    }
+
+    function populateAssetSelect(selectEl, currentVal, emptyLabel) {
+      selectEl.innerHTML = `<option value="">${emptyLabel}</option>`;
+      let matched = false;
+      project.assets.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.dataUrl;
+        opt.textContent = a.name;
+        if (currentVal === a.dataUrl) { opt.selected = true; matched = true; }
+        selectEl.appendChild(opt);
+      });
+      if (currentVal && !matched) {
+        const opt = document.createElement('option');
+        opt.value = currentVal;
+        opt.textContent = 'Custom Image / URL';
+        opt.selected = true;
+        selectEl.appendChild(opt);
+      }
+    }
+
+    function renderInspector() {
+      const scene = project.scenes[selectedSceneIndex];
+      if (!scene) return;
+
+      document.getElementById('inspector-scene-id').textContent = `Scene #${selectedSceneIndex + 1}`;
+      renderStoryArcNotesCard(scene);
+
+      document.getElementById('insp-title').value = scene.title || '';
+      document.getElementById('insp-act-badge').value = scene.actBadge || '';
+      document.getElementById('insp-speaker').value = scene.speaker || '';
+      document.getElementById('insp-speaker-color').value = scene.speakerColor || '#6366f1';
+      document.getElementById('insp-text').value = scene.text || '';
+      document.getElementById('insp-transition').value = scene.transition || 'fade';
+
+      populateAssetSelect(document.getElementById('insp-bg-select'), scene.background, '-- None (Black) --');
+      populateAssetSelect(document.getElementById('insp-sprite1-select'), scene.sprite, '-- None --');
+      populateAssetSelect(document.getElementById('insp-sprite2-select'), scene.sprite2, '-- None --');
+
+      // Sprite 1 & 2 Position Button Highlight
+      ['left', 'center', 'right'].forEach(pos => {
+        const b1 = document.getElementById('pos1-btn-' + pos);
+        const active1 = scene.sprite && (scene.spritePosition || 'center') === pos;
+        b1.className = active1
+          ? 'py-1.5 rounded-lg text-[11px] font-semibold border border-cyan-500/60 bg-cyan-500/20 text-cyan-200 transition'
+          : 'py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 hover:text-slate-200 transition';
+
+        const b2 = document.getElementById('pos2-btn-' + pos);
+        const active2 = scene.sprite2 && (scene.sprite2Position || 'right') === pos;
+        b2.className = active2
+          ? 'py-1.5 rounded-lg text-[11px] font-semibold border border-amber-500/60 bg-amber-500/20 text-amber-200 transition'
+          : 'py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-studio-bg text-slate-400 hover:text-slate-200 transition';
+      });
+
+      // Choices Editor
+      const choicesList = document.getElementById('insp-choices-list');
+      choicesList.innerHTML = '';
+      if (!scene.choices || !scene.choices.length) {
+        const nextHint = selectedSceneIndex + 2 <= project.scenes.length ? `Scene ${selectedSceneIndex + 2}` : 'End';
+        choicesList.innerHTML = `<p class="text-[11px] text-slate-500 italic">No choices — advances sequentially to ${nextHint}.</p>`;
+      } else {
+        scene.choices.forEach((ch, cIdx) => {
+          const box = document.createElement('div');
+          box.className = 'p-2.5 rounded-xl bg-studio-bg border border-white/10 space-y-2';
+          const targetOptions = project.scenes.map((s, sIdx) => {
+            const lbl = s.title || (s.text || '').slice(0, 22);
+            return `<option value="${s.id}" ${ch.targetSceneId === s.id ? 'selected' : ''}>#${sIdx + 1}: ${escapeHtml(lbl)}</option>`;
+          }).join('');
+          box.innerHTML = `
+            <div class="flex items-center gap-1.5">
+              <input type="text" value="${escapeAttr(ch.text)}" placeholder="Choice label..." oninput="updateChoice(${cIdx}, 'text', this.value)"
+                class="flex-1 bg-studio-panel border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
+              <button onclick="removeChoice(${cIdx})" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 text-xs">✕</button>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-slate-400">
+              <span>Target:</span>
+              <select onchange="updateChoice(${cIdx}, 'targetSceneId', this.value)" class="flex-1 bg-studio-panel border border-white/10 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-amber-500">
+                ${targetOptions}
+              </select>
+            </div>
+          `;
+          choicesList.appendChild(box);
+        });
+      }
+    }
+
+    function updateSceneField(field, value) {
+      const scene = project.scenes[selectedSceneIndex];
+      if (!scene) return;
+      scene[field] = value;
+      renderStagePreview();
+      if (['background', 'speaker', 'text', 'title', 'actBadge'].includes(field)) renderSceneList();
+      if (['sprite', 'spritePosition', 'sprite2', 'sprite2Position'].includes(field)) renderInspector();
+    }
+
+    function setSpeakerColor(hex) {
+      document.getElementById('insp-speaker-color').value = hex;
+      updateSceneField('speakerColor', hex);
+    }
+
+    function toggleUrlInput(type) {
+      document.getElementById(`insp-${type}-url-row`).classList.toggle('hidden');
+    }
+
+    function applyImageUrl(type) {
+      const input = document.getElementById(`insp-${type}-url`);
+      const url = input.value.trim();
+      if (!url) return;
+      updateSceneField('background', url);
+      input.value = '';
+      document.getElementById(`insp-${type}-url-row`).classList.add('hidden');
+      renderInspector();
+      showToast('Applied background URL', 'success');
+    }
+
+    async function uploadInspectorImage(event, field) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const dataUrl = await readFileAsDataURL(file);
+      project.assets.push({ id: uid('asset'), name: file.name.replace(/\.[^/.]+$/, ''), dataUrl });
+      updateSceneField(field, dataUrl);
+      renderAssetLibrary();
+      renderInspector();
+      showToast('Uploaded & applied image', 'success');
+    }
+
+    function addChoiceToScene() {
+      const scene = project.scenes[selectedSceneIndex];
+      if (!scene) return;
+      if (!scene.choices) scene.choices = [];
+      const nextIdx = Math.min(project.scenes.length - 1, selectedSceneIndex + 1);
+      scene.choices.push({ text: 'New Choice', targetSceneId: project.scenes[nextIdx].id });
+      renderEditor();
+    }
+
+    function updateChoice(cIdx, field, value) {
+      const scene = project.scenes[selectedSceneIndex];
+      if (!scene || !scene.choices[cIdx]) return;
+      scene.choices[cIdx][field] = value;
+      renderStagePreview();
+    }
+
+    function removeChoice(cIdx) {
+      const scene = project.scenes[selectedSceneIndex];
+      if (!scene) return;
+      scene.choices.splice(cIdx, 1);
+      renderEditor();
+    }
+
+    /* =========================================================================
+       11. INTERACTIVE PLAY MODE ENGINE
+       ========================================================================= */
+    function enterPlayMode(startIdx = 0) {
+      if (!project.scenes.length) {
+        showToast('Add at least one scene before playing.', 'error');
+        return;
+      }
+      isPlayMode = true;
+      document.getElementById('view-play').classList.remove('hidden');
+      startPlayer(startIdx);
+    }
+
+    function exitPlayMode() {
+      isPlayMode = false;
+      stopAutoPlay();
+      clearTimeout(playerState.typeTimer);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      document.getElementById('view-play').classList.add('hidden');
+    }
+
+    function startPlayer(startIdx = 0) {
+      stopAutoPlay();
+      clearTimeout(playerState.typeTimer);
+      playerState.sceneIndex = startIdx;
+      playerState.historyStack = [];
+      playerState.dialogueLog = [];
+      playerState.uiHidden = false;
+      playerState.ended = false;
+
+      document.getElementById('player-title-badge').textContent = project.title || 'Visual Novel';
+      document.getElementById('player-end-overlay').classList.add('hidden');
+      document.getElementById('player-history-overlay').classList.add('hidden');
+      applyPlayerUIVisibility();
+      renderPlayerScene(startIdx, false);
+    }
+
+    function renderPlayerScene(idx, recordHistory = true) {
+      const scene = project.scenes[idx];
+      if (!scene) { showEndScreen(); return; }
+
+      if (recordHistory && playerState.sceneIndex !== idx) {
+        playerState.historyStack.push(playerState.sceneIndex);
+        playSceneChime();
+      }
+      playerState.sceneIndex = idx;
+      playerState.ended = false;
+      document.getElementById('player-end-overlay').classList.add('hidden');
+      document.getElementById('player-scene-progress').textContent = `${idx + 1} / ${project.scenes.length}`;
+
+      // Act / Location Pill
+      const actPill = document.getElementById('player-act-pill');
+      if (scene.actBadge && scene.actBadge.trim()) {
+        actPill.textContent = scene.actBadge;
+        actPill.classList.remove('hidden');
+      } else {
+        actPill.classList.add('hidden');
+      }
+
+      // Dialogue Log
+      playerState.dialogueLog.push({
+        speaker: scene.speaker || 'Narration',
+        color: scene.speakerColor || '#6366f1',
+        text: scene.text || ''
+      });
+
+      // Background with Transition
+      const bg = document.getElementById('player-bg');
+      bg.classList.remove('anim-fade', 'anim-slide', 'anim-kenburns');
+      void bg.offsetWidth;
+      if (scene.background) { bg.src = scene.background; bg.classList.remove('opacity-0'); }
+      else { bg.removeAttribute('src'); bg.classList.add('opacity-0'); }
+      if (scene.transition === 'fade') bg.classList.add('anim-fade');
+      else if (scene.transition === 'slide') bg.classList.add('anim-slide');
+      else if (scene.transition === 'kenburns') bg.classList.add('anim-kenburns');
+
+      // Dual Sprites
+      const sp1 = document.getElementById('player-sprite1');
+      const sp2 = document.getElementById('player-sprite2');
+      sp1.classList.remove('anim-sprite');
+      sp2.classList.remove('anim-sprite');
+      applySpriteLayer(document.getElementById('player-sprite1-wrap'), sp1, scene.sprite, scene.spritePosition || 'center');
+      applySpriteLayer(document.getElementById('player-sprite2-wrap'), sp2, scene.sprite2, scene.sprite2Position || 'right');
+      if (scene.sprite) { void sp1.offsetWidth; sp1.classList.add('anim-sprite'); }
+      if (scene.sprite2) { void sp2.offsetWidth; sp2.classList.add('anim-sprite'); }
+
+      // Nameplate
+      const nameplate = document.getElementById('player-nameplate');
+      if (scene.speaker && scene.speaker.trim()) {
+        nameplate.textContent = scene.speaker;
+        nameplate.style.backgroundColor = scene.speakerColor || '#6366f1';
+        nameplate.classList.remove('hidden');
+      } else {
+        nameplate.classList.add('hidden');
+      }
+
+      document.getElementById('player-choices').classList.add('hidden');
+      document.getElementById('player-continue-indicator').classList.add('hidden');
+      startTypewriter(scene.text || '');
+    }
+
+    function startTypewriter(text) {
+      clearTimeout(playerState.typeTimer);
+      clearTimeout(playerState.autoTimer);
+      playerState.fullText = text;
+      playerState.charIndex = 0;
+      playerState.isTyping = true;
+      const textEl = document.getElementById('player-text');
+      textEl.textContent = '';
+
+      function step() {
+        if (playerState.charIndex < playerState.fullText.length) {
+          const ch = playerState.fullText[playerState.charIndex++];
+          textEl.textContent += ch;
+          if (playerState.charIndex % 3 === 0 && ch !== ' ') playSynthBlip(460, 0.02, 0.02);
+          const delay = (ch === '.' || ch === '!' || ch === '?') ? 70 : (ch === ',' ? 42 : 20);
+          playerState.typeTimer = setTimeout(step, delay);
+        } else {
+          finishTypewriter();
+        }
+      }
+      step();
+    }
+
+    function finishTypewriter() {
+      clearTimeout(playerState.typeTimer);
+      playerState.isTyping = false;
+      document.getElementById('player-text').textContent = playerState.fullText;
+
+      const scene = project.scenes[playerState.sceneIndex];
+      const hasChoices = scene && scene.choices && scene.choices.length > 0;
+
+      if (hasChoices) {
+        const choicesEl = document.getElementById('player-choices');
+        choicesEl.innerHTML = '';
+        scene.choices.forEach(choice => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full px-6 py-3.5 rounded-2xl glass-box hover:bg-indigo-600/35 hover:border-cyan-400/70 text-sm sm:text-base font-medium text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.99] shadow-xl text-center';
+          btn.textContent = choice.text || 'Continue';
+          btn.onclick = () => {
+            playUiClick();
+            const targetIdx = project.scenes.findIndex(s => s.id === choice.targetSceneId);
+            if (targetIdx !== -1) renderPlayerScene(targetIdx, true);
+            else advancePlayer();
+          };
+          choicesEl.appendChild(btn);
+        });
+        choicesEl.classList.remove('hidden');
+      } else {
+        document.getElementById('player-continue-indicator').classList.remove('hidden');
+        if (playerState.autoPlay) {
+          const speed = parseInt(document.getElementById('autoplay-speed').value, 10) || 2000;
+          playerState.autoTimer = setTimeout(() => {
+            if (isPlayMode && playerState.autoPlay && !playerState.isTyping) advancePlayer();
+          }, speed);
+        }
+      }
+    }
+
+    function handlePlayerStageClick() {
+      if (playerState.ended) return;
+      if (playerState.uiHidden) { toggleHideUI(); return; }
+      if (playerState.isTyping) { finishTypewriter(); return; }
+      const scene = project.scenes[playerState.sceneIndex];
+      if (scene && scene.choices && scene.choices.length > 0) return;
+      playUiClick();
+      advancePlayer();
+    }
+
+    function advancePlayer() {
+      const nextIdx = playerState.sceneIndex + 1;
+      if (nextIdx < project.scenes.length) renderPlayerScene(nextIdx, true);
+      else showEndScreen();
+    }
+
+    function showEndScreen() {
+      stopAutoPlay();
+      playerState.ended = true;
+      document.getElementById('player-end-title').textContent = project.title || 'Visual Novel';
+      document.getElementById('player-end-overlay').classList.remove('hidden');
+    }
+
+    function playerBack() {
+      playUiClick();
+      stopAutoPlay();
+      if (playerState.historyStack.length > 0) renderPlayerScene(playerState.historyStack.pop(), false);
+      else if (playerState.sceneIndex > 0) renderPlayerScene(playerState.sceneIndex - 1, false);
+    }
+
+    function restartPlayer() { playUiClick(); startPlayer(0); }
+
+    function toggleAutoPlay() {
+      playUiClick();
+      playerState.autoPlay = !playerState.autoPlay;
+      const btn = document.getElementById('btn-autoplay');
+      if (playerState.autoPlay) {
+        btn.classList.add('bg-indigo-600', 'text-white');
+        if (!playerState.isTyping) finishTypewriter();
+      } else {
+        stopAutoPlay();
+      }
+    }
+
+    function stopAutoPlay() {
+      playerState.autoPlay = false;
+      clearTimeout(playerState.autoTimer);
+      const btn = document.getElementById('btn-autoplay');
+      if (btn) btn.classList.remove('bg-indigo-600', 'text-white');
+    }
+
+    function toggleHideUI() {
+      playerState.uiHidden = !playerState.uiHidden;
+      applyPlayerUIVisibility();
+    }
+
+    function applyPlayerUIVisibility() {
+      ['player-toolbar', 'player-dialogue-wrap', 'player-choices'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.toggle('opacity-0', playerState.uiHidden);
+        el.classList.toggle('pointer-events-none', playerState.uiHidden);
+      });
+    }
+
+    function toggleMute() {
+      playerState.muted = !playerState.muted;
+      document.getElementById('icon-sound-on').classList.toggle('hidden', playerState.muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !playerState.muted);
+    }
+
+    function toggleHistoryLog() {
+      playUiClick();
+      const overlay = document.getElementById('player-history-overlay');
+      const isHidden = overlay.classList.contains('hidden');
+      if (isHidden) {
+        const list = document.getElementById('player-history-list');
+        list.innerHTML = '';
+        playerState.dialogueLog.forEach(entry => {
+          const item = document.createElement('div');
+          item.className = 'space-y-1 border-b border-white/5 pb-3';
+          item.innerHTML = `
+            <div class="text-xs font-bold uppercase tracking-wider" style="color:${entry.color}">${escapeHtml(entry.speaker)}</div>
+            <p class="text-sm text-slate-200 leading-relaxed">${escapeHtml(entry.text)}</p>
+          `;
+          list.appendChild(item);
+        });
+        overlay.classList.remove('hidden');
+        list.scrollTop = list.scrollHeight;
+      } else {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function toggleFullscreen() {
+      const el = document.getElementById('view-play');
+      if (!document.fullscreenElement) el.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!isPlayMode) return;
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') {
+        if (!document.getElementById('player-history-overlay').classList.contains('hidden')) return;
+        e.preventDefault();
+        handlePlayerStageClick();
+      } else if (e.key === 'h' || e.key === 'H') {
+        toggleHideUI();
+      } else if (e.key === 'Escape') {
+        const hist = document.getElementById('player-history-overlay');
+        if (!hist.classList.contains('hidden')) hist.classList.add('hidden');
+        else if (playerState.uiHidden) toggleHideUI();
+      }
+    });
+
+    /* =========================================================================
+       12. SMART LOAD JSON, SAVE JSON & STANDALONE PLAYABLE HTML EXPORT
+       ========================================================================= */
+    function downloadBlob(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+    }
+
+    function slugify(str) {
+      return (str || 'visual-novel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'visual-novel';
+    }
+
+    function exportProjectJSON() {
+      downloadBlob(JSON.stringify(project, null, 2), `${slugify(project.title)}.novella.json`, 'application/json');
+      showToast('Saved Novella Studio project JSON', 'success');
+    }
+
+    /**
+     * Smart Load JSON:
+     * - Detects StoryArc JSON (contains `panels` array) and routes directly into
+     *   the StoryArc Importer modal with live preview ready.
+     * - Detects standard Novella Studio JSON (contains `scenes` array) and loads directly.
+     */
+    function handleSmartLoadJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && Array.isArray(parsed.panels)) {
+            openImportModal('storyarc');
+            stageStoryArcData(parsed, file.name);
+            showToast('Detected StoryArc timeline JSON — configure options & click Build!', 'info');
+            return;
+          }
+          if (parsed && Array.isArray(parsed.scenes)) {
+            project = {
+              title: parsed.title || 'Loaded Visual Novel',
+              assets: Array.isArray(parsed.assets) ? parsed.assets : [],
+              codex: parsed.codex || { characters: [], locations: [], objects: [] },
+              scenes: parsed.scenes
+            };
+            selectedSceneIndex = 0;
+            syncProjectTitleInput();
+            renderEditor();
+            showToast(`Loaded "${project.title}"`, 'success');
+            return;
+          }
+          throw new Error('Unrecognized JSON schema');
+        } catch (err) {
+          showToast('Could not recognize this JSON file as a Novella or StoryArc project.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function exportPlayableHTML() {
+      const safeTitle = escapeHtml(project.title || 'Visual Novel');
+      const exportPayload = JSON.stringify({
+        title: project.title || 'Visual Novel',
+        scenes: project.scenes.map(s => ({
+          id: s.id,
+          title: s.title || '',
+          actBadge: s.actBadge || '',
+          background: s.background || '',
+          sprite: s.sprite || '',
+          spritePosition: s.spritePosition || 'center',
+          sprite2: s.sprite2 || '',
+          sprite2Position: s.sprite2Position || 'right',
+          speaker: s.speaker || '',
+          speakerColor: s.speakerColor || '#6366f1',
+          text: s.text || '',
+          transition: s.transition || 'fade',
+          choices: s.choices || []
+        }))
+      }).replace(/<\/script>/gi, '<\\/script>');
+
+      const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${safeTitle} — Interactive Visual Novel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #05070d; color: #f1f5f9; font-family: Inter, system-ui, -apple-system, sans-serif; overflow: hidden; height: 100vh; width: 100vw; user-select: none; }
+  #stage { position: relative; width: 100%; height: 100%; overflow: hidden; cursor: pointer; }
+  #bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .vignette { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.84), transparent 45%, rgba(0,0,0,0.32)); pointer-events: none; }
+  .sp-wrap { position: absolute; left: 0; right: 0; bottom: 0; height: 85%; display: flex; align-items: flex-end; padding: 0 6%; pointer-events: none; }
+  .sp-img { max-height: 100%; max-width: 40%; object-fit: contain; filter: drop-shadow(0 18px 34px rgba(0,0,0,0.85)); display: none; }
+  .toolbar { position: absolute; top: 16px; left: 16px; right: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; z-index: 30; transition: opacity .3s; }
+  .pill { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: rgba(10,12,20,0.72); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.12); font-size: 12px; }
+  .pill button { background: transparent; border: none; color: #e2e8f0; cursor: pointer; padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+  .pill button:hover { background: rgba(255,255,255,0.12); }
+  .pill button.active { background: #4f46e5; color: #fff; }
+  #act-pill { display: none; padding: 2px 8px; border-radius: 999px; background: rgba(6,182,212,0.2); color: #a5f3fc; font-size: 11px; }
+  #choices { position: absolute; left: 16px; right: 16px; bottom: 215px; max-width: 560px; margin: 0 auto; display: none; flex-direction: column; gap: 10px; z-index: 30; }
+  .choice-btn { padding: 14px 22px; border-radius: 16px; background: rgba(14,18,30,0.86); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.18); color: #fff; font-size: 15px; font-weight: 500; cursor: pointer; transition: transform .15s, background .2s, border-color .2s; }
+  .choice-btn:hover { background: rgba(79,70,229,0.45); border-color: rgba(34,211,238,0.8); transform: scale(1.02); }
+  #dlg-wrap { position: absolute; left: 20px; right: 20px; bottom: 24px; max-width: 960px; margin: 0 auto; z-index: 20; transition: opacity .3s; }
+  #nameplate { display: none; padding: 6px 18px; border-radius: 14px 14px 0 0; font-size: 14px; font-weight: 700; color: #fff; margin-left: 18px; width: fit-content; }
+  .dlg-box { background: linear-gradient(180deg, rgba(14,18,30,0.85), rgba(9,11,18,0.96)); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.14); border-radius: 22px; padding: 22px 28px; min-height: 130px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); position: relative; }
+  #text { font-size: 17px; line-height: 1.65; white-space: pre-wrap; color: #f1f5f9; }
+  #cont { position: absolute; right: 20px; bottom: 14px; font-size: 12px; color: #67e8f9; opacity: .85; display: none; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; z-index: 40; padding: 20px; }
+  .card { background: rgba(17,21,32,0.96); border: 1px solid rgba(255,255,255,0.14); border-radius: 24px; padding: 32px; max-width: 460px; width: 100%; text-align: center; }
+  .card h2 { font-size: 26px; margin: 10px 0; }
+  .card p { color: #94a3b8; font-size: 14px; margin-bottom: 20px; }
+  .btn-primary { background: #4f46e5; color: #fff; border: none; padding: 10px 22px; border-radius: 12px; font-weight: 600; cursor: pointer; }
+  .hidden-ui { opacity: 0 !important; pointer-events: none !important; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes kenBurns { 0% { transform: scale(1); } 100% { transform: scale(1.09); } }
+  .anim-fade { animation: fadeIn .6s ease-out forwards; }
+  .anim-slide { animation: slideIn .5s ease-out forwards; }
+  .anim-kenburns { animation: fadeIn .6s ease-out, kenBurns 14s ease-in-out alternate infinite; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="bg" src="" alt="" />
+  <div class="vignette"></div>
+  <div id="sp1-wrap" class="sp-wrap"><img id="sp1" class="sp-img" src="" alt="" /></div>
+  <div id="sp2-wrap" class="sp-wrap"><img id="sp2" class="sp-img" src="" alt="" /></div>
+
+  <div class="toolbar" id="toolbar" onclick="event.stopPropagation()">
+    <div class="pill"><strong>${safeTitle}</strong><span id="act-pill"></span><span style="opacity:.35">|</span><span id="prog">1 / 1</span></div>
+    <div class="pill">
+      <button onclick="goBack()">Back</button>
+      <button id="autoBtn" onclick="toggleAuto()">Auto</button>
+      <button onclick="toggleLog()">Log</button>
+      <button onclick="toggleUI()">Hide UI</button>
+      <button onclick="restart()">Restart</button>
+    </div>
+  </div>
+
+  <div id="choices" onclick="event.stopPropagation()"></div>
+
+  <div id="dlg-wrap">
+    <div id="nameplate"></div>
+    <div class="dlg-box">
+      <div id="text"></div>
+      <div id="cont">Click, Space, or → ▾</div>
+    </div>
+  </div>
+
+  <div class="overlay" id="end-overlay" onclick="event.stopPropagation()">
+    <div class="card">
+      <div style="font-size:11px;letter-spacing:2px;color:#fbbf24;text-transform:uppercase;font-weight:700;">Fin</div>
+      <h2>${safeTitle}</h2>
+      <p>You have reached the end of this story.</p>
+      <button class="btn-primary" onclick="restart()">Play Again</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="log-overlay" onclick="event.stopPropagation()">
+    <div class="card" style="max-width:600px;text-align:left;max-height:80vh;display:flex;flex-direction:column;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <strong>Dialogue Log</strong>
+        <button onclick="toggleLog()" style="background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:18px;">✕</button>
+      </div>
+      <div id="log-list" style="overflow-y:auto;display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORY = ${exportPayload};
+  let idx = 0, stack = [], log = [], typing = false, timer = null, auto = false, autoTimer = null, uiHidden = false, ended = false, full = '', ci = 0;
+
+  function setSprite(wId, iId, src, pos) {
+    const w = document.getElementById(wId), im = document.getElementById(iId);
+    w.style.justifyContent = pos === 'left' ? 'flex-start' : (pos === 'right' ? 'flex-end' : 'center');
+    if (src) { im.src = src; im.style.display = 'block'; } else { im.style.display = 'none'; }
+  }
+
+  function render(i, push) {
+    const s = STORY.scenes[i];
+    if (!s) { ended = true; document.getElementById('end-overlay').style.display = 'flex'; return; }
+    if (push && idx !== i) stack.push(idx);
+    idx = i; ended = false;
+    document.getElementById('end-overlay').style.display = 'none';
+    document.getElementById('prog').textContent = (i + 1) + ' / ' + STORY.scenes.length;
+    const ap = document.getElementById('act-pill');
+    if (s.actBadge) { ap.textContent = s.actBadge; ap.style.display = 'inline'; } else { ap.style.display = 'none'; }
+    log.push({ speaker: s.speaker || 'Narration', color: s.speakerColor || '#6366f1', text: s.text || '' });
+
+    const bg = document.getElementById('bg');
+    bg.className = ''; void bg.offsetWidth;
+    bg.src = s.background || '';
+    bg.style.opacity = s.background ? '1' : '0';
+    if (s.transition === 'fade') bg.classList.add('anim-fade');
+    else if (s.transition === 'slide') bg.classList.add('anim-slide');
+    else if (s.transition === 'kenburns') bg.classList.add('anim-kenburns');
+
+    setSprite('sp1-wrap', 'sp1', s.sprite, s.spritePosition);
+    setSprite('sp2-wrap', 'sp2', s.sprite2, s.sprite2Position);
+
+    const np = document.getElementById('nameplate');
+    if (s.speaker) { np.textContent = s.speaker; np.style.background = s.speakerColor || '#6366f1'; np.style.display = 'block'; }
+    else { np.style.display = 'none'; }
+
+    document.getElementById('choices').style.display = 'none';
+    document.getElementById('cont').style.display = 'none';
+    typeText(s.text || '');
+  }
+
+  function typeText(t) {
+    clearTimeout(timer); clearTimeout(autoTimer);
+    full = t; ci = 0; typing = true;
+    const el = document.getElementById('text'); el.textContent = '';
+    (function step() {
+      if (ci < full.length) { el.textContent += full[ci++]; timer = setTimeout(step, 20); }
+      else { finish(); }
+    })();
+  }
+
+  function finish() {
+    clearTimeout(timer); typing = false;
+    document.getElementById('text').textContent = full;
+    const s = STORY.scenes[idx];
+    if (s.choices && s.choices.length) {
+      const box = document.getElementById('choices'); box.innerHTML = '';
+      s.choices.forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice-btn'; b.textContent = c.text;
+        b.onclick = () => {
+          const ti = STORY.scenes.findIndex(x => x.id === c.targetSceneId);
+          render(ti !== -1 ? ti : idx + 1, true);
+        };
+        box.appendChild(b);
+      });
+      box.style.display = 'flex';
+    } else {
+      document.getElementById('cont').style.display = 'block';
+      if (auto) autoTimer = setTimeout(() => { if (auto && !typing) render(idx + 1, true); }, 2000);
+    }
+  }
+
+  document.getElementById('stage').onclick = () => {
+    if (ended) return;
+    if (uiHidden) { toggleUI(); return; }
+    if (typing) { finish(); return; }
+    const s = STORY.scenes[idx];
+    if (s.choices && s.choices.length) return;
+    render(idx + 1, true);
+  };
+
+  function goBack() { if (stack.length) render(stack.pop(), false); else if (idx > 0) render(idx - 1, false); }
+  function restart() { stack = []; log = []; render(0, false); }
+  function toggleAuto() { auto = !auto; document.getElementById('autoBtn').classList.toggle('active', auto); if (auto && !typing) finish(); else clearTimeout(autoTimer); }
+  function toggleUI() { uiHidden = !uiHidden; ['toolbar','dlg-wrap','choices'].forEach(id => document.getElementById(id).classList.toggle('hidden-ui', uiHidden)); }
+  function toggleLog() {
+    const o = document.getElementById('log-overlay');
+    if (o.style.display === 'flex') { o.style.display = 'none'; return; }
+    const l = document.getElementById('log-list'); l.innerHTML = '';
+    log.forEach(e => {
+      const d = document.createElement('div');
+      d.innerHTML = '<div style="font-size:11px;font-weight:700;color:' + e.color + '">' + e.speaker + '</div><div style="font-size:14px;color:#e2e8f0;margin-top:2px;">' + e.text + '</div>';
+      l.appendChild(d);
+    });
+    o.style.display = 'flex';
+  }
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') { e.preventDefault(); document.getElementById('stage').click(); }
+    if (e.key === 'h' || e.key === 'H') toggleUI();
+  });
+  render(0, false);
+<\/script>
+</body>
+</html>`;
+
+      downloadBlob(html, `${slugify(project.title)}.html`, 'text/html');
+      showToast('Exported standalone playable HTML!', 'success');
+    }
+
+    /* =========================================================================
+       13. INITIALIZATION
+       ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      syncProjectTitleInput();
+      renderEditor();
+    });
+  </script>
+</body>
+</html>
